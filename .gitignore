@@ -1,0 +1,23 @@
+# 编译产物
+/bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Go 工作区及依赖
+vendor/
+go.work
+go.work.sum
+
+# IDE 及操作系统文件
+.idea/
+.vscode/
+.DS_Store
+
+# 配置文件（避免泄露敏感信息，通常只提交 .env.example 或者 config.example.yaml）
+*.env
+config.yaml
