@@ -12,9 +12,19 @@ type ServerConfig struct {
 	Mode string `mapstructure:"mode"` // 服务运行模式，支持 "debug"、"release"
 }
 
+// DatabaseConfig 映射yaml文件中的database配置
+type DatabaseConfig struct {
+	Host     string `mapstructure:"host"`     // 数据库主机地址
+	Port     int    `mapstructure:"port"`     // 数据库端口
+	User     string `mapstructure:"user"`     // 数据库用户名
+	Password string `mapstructure:"password"` // 数据库密码
+	DbName   string `mapstructure:"dbname"`   // 数据库名称
+}
+
 // Config 是整个项目的配置树
 type Config struct {
-	Server ServerConfig `mapstructure:"server"` // 服务器相关配置
+	Server   ServerConfig   `mapstructure:"server"`   // 服务器相关配置
+	Database DatabaseConfig `mapstructure:"database"` // 数据库相关配置
 }
 
 // GlobalConfig 定义一个全局变量来存储加载的配置

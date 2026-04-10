@@ -5,12 +5,16 @@ import (
 	"log"
 
 	config "github.com/Chuan81/secgo-mall/configs"
+	"github.com/Chuan81/secgo-mall/pkg/database"
 	"github.com/gin-gonic/gin"
 )
 
 func main() {
 	// 初始化配置
 	config.InitConfig()
+
+	// 初始化数据库连接
+	database.InitMySQL()
 
 	// 使用全局配置设置Gin的运行模式
 	gin.SetMode(config.GlobalConfig.Server.Mode)
