@@ -12,3 +12,9 @@ database:
 jwt:
   secret: "your_secret_key_here"
   expire: 7200 # JWT 过期时间，单位为秒（2小时）
+
+redis:
+  host: "127.0.0.1"
+  port: 6379
+  password: "your_redis_password_here" # 替换为你的 Redis 密码，如果没有设置密码，可以留空
+  db: 0 # Redis数据库编号，默认为0，如果你有多个数据库，可以修改为其他数字（如1、2等）

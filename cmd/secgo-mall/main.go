@@ -6,6 +6,7 @@ import (
 
 	"github.com/Chuan81/secgo-mall/config"
 	"github.com/Chuan81/secgo-mall/internal/api/handlers"
+	"github.com/Chuan81/secgo-mall/internal/cache"
 	"github.com/Chuan81/secgo-mall/internal/middleware"
 	database "github.com/Chuan81/secgo-mall/internal/repository"
 	"github.com/Chuan81/secgo-mall/pkg/response"
@@ -18,6 +19,9 @@ func main() {
 
 	// 初始化数据库连接
 	database.InitMySQL()
+
+	// 初始化Redis连接
+	cache.InitRedis()
 
 	// 使用全局配置设置Gin的运行模式
 	gin.SetMode(config.GlobalConfig.Server.Mode)

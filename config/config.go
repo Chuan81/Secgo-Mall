@@ -27,11 +27,20 @@ type JWTConfig struct {
 	Expire int    `mapstructure:"expire"` // JWT过期时间
 }
 
+// RedisConfig 映射yaml文件中的redis配置
+type RedisConfig struct {
+	Host     string `mapstructure:"host"`
+	Port     int    `mapstructure:"port"`
+	Password string `mapstructure:"password"`
+	DB       int    `mapstructure:"db"`
+}
+
 // Config 是整个项目的配置树
 type Config struct {
 	Server   ServerConfig   `mapstructure:"server"`   // 服务器相关配置
 	Database DatabaseConfig `mapstructure:"database"` // 数据库相关配置
 	JWT      JWTConfig      `mapstructure:"jwt"`      // JWT相关配置
+	Redis    RedisConfig    `mapstructure:"redis"`    // Redis相关配置
 }
 
 // GlobalConfig 定义一个全局变量来存储加载的配置
