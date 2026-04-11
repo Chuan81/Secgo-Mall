@@ -1,0 +1,313 @@
+# 🚀 高并发秒杀商城后端系统 (Secgo-Mall)
+
+## 📖 1. 项目简介与目标
+
+本项目是一个基于 Go 语言构建的高并发秒杀商城后端系统。系统的核心目标是解决秒杀场景下的两大核心痛点：
+
+1. **瞬时高并发流量：** 保证系统在突发大流量下不宕机，依然保持高可用。
+2. **库存超卖问题：** 保证商品库存扣减的绝对准确性，坚决杜绝超卖现象。
+
+## 🛠️ 2. 技术栈选型与分工
+
+系统采用分层架构设计，各组件职责明确：
+
+- **Web 框架：** `Gin` - 提供高性能的 HTTP 路由与中间件支持。
+- **ORM 框架：** `GORM` - 简化 MySQL 数据库操作与事务管理。
+- **关系型数据库：** `MySQL` - 作为核心数据的最终持久化存储，保障数据最终一致性。
+- **缓存与原子操作：** `Redis` - 负责接口限流、活动与库存预热，并利用 **Lua 脚本**保证扣减库存的原子性。
+- **消息队列：** `RabbitMQ` - 用于异步处理订单创建，实现**削峰填谷**，保护下游数据库。
+- **配置管理：** `Viper` - 支持动态读取与管理 `yaml` 配置文件。
+- **无状态鉴权：** `JWT (JSON Web Token)` - 降低服务器存储 Session 的压力，实现快速鉴权。
+- **密码加密：** `bcrypt` - 对用户密码进行哈希加密存储。
+
+## 🏗️ 3. 系统架构与核心流程
+
+### 3.1 系统分层架构
+
+```mermaid
+flowchart LR
+    subgraph Entry["接入层"]
+        client["用户 / App / Web"]
+        nginx["Nginx 负载均衡"]
+        client --> nginx
+    end
+
+    subgraph App["应用层"]
+        gin["Gin 集群"]
+        api["API Handler"]
+        service["Service 层"]
+        jwt["JWT 鉴权"]
+        gin --> api
+        api --> service
+        gin -.-> jwt
+    end
+
+    subgraph Cache["缓存层"]
+        redis["Redis 集群"]
+        lua["Lua 脚本(原子扣减库存)"]
+        redis -.-> lua
+    end
+
+    subgraph MQ["消息层"]
+        rabbitmq["RabbitMQ"]
+        worker["消费者 Worker"]
+        rabbitmq --> worker
+    end
+
+    subgraph DB["持久层"]
+        gorm["GORM"]
+        mysql["MySQL 主从"]
+        gorm --> mysql
+    end
+
+    subgraph Utils["支撑组件"]
+        viper["Viper 配置"]
+        logger["Logger 日志"]
+        repo["Repository"]
+        response["统一响应"]
+        service -.-> repo
+        repo -.-> gorm
+    end
+
+    nginx --> gin
+    gin --> redis
+    gin --> rabbitmq
+    worker --> gorm
+    worker --> redis
+    gin -.-> response
+```
+
+- **接入层：** Nginx 负载均衡
+- **应用层：** Gin 集群（限流、鉴权、业务路由）
+- **缓存层：** Redis 集群（库存扣减、防刷、分布式锁）
+- **消息层：** RabbitMQ（订单异步排队）
+- **持久层：** MySQL 主从架构（最终落库）
+
+### 3.2 核心秒杀时序图
+
+```mermaid
+sequenceDiagram
+    participant User as 用户
+    participant Gin as Gin 应用层
+    participant Redis as Redis (预扣库存)
+    participant MQ as RabbitMQ (排队)
+    participant Worker as 消费者 (后台)
+    participant MySQL as MySQL (落库)
+
+    User->>Gin: 1. 发起秒杀请求
+    Gin->>Gin: 2. JWT 鉴权 & 限流拦截
+    Gin->>Redis: 3. 执行 Lua 脚本(查库存+扣减)
+    alt 库存不足或已抢购
+        Redis-->>Gin: 返回失败
+        Gin-->>User: 提示"秒杀失败/已罄"
+    else 扣减成功
+        Redis-->>Gin: 返回成功
+        Gin->>MQ: 4. 发送【创建订单】消息
+        Gin-->>User: 5. 提示"排队中，请稍候"
+    end
+
+    MQ->>Worker: 6. 异步消费消息
+    Worker->>MySQL: 7. 开启事务：扣真实库存 + 创订单
+    MySQL-->>Worker: 8. 事务提交成功
+    Worker->>Redis: 9. 更新订单状态为"已完成"
+    User->>Gin: 10. 轮询查询订单状态
+    Gin-->>User: 11. 返回"抢购成功"及支付链接
+```
+
+## 🔐 4. 核心难点与解决方案
+
+### 4.1 如何防止超卖？
+
+**方案：Redis + Lua 脚本**。不在数据库层面做并发扣减，而是在活动开始前将库存预热到 Redis。用户请求到达时，使用 Lua 脚本在 Redis 中单线程原子化执行"检查是否已购买 -> 检查库存 -> 扣减库存 -> 加入购买记录"这四个步骤，彻底阻断超卖可能。
+
+### 4.2 如何应对瞬时高并发请求保护数据库？
+
+**方案：RabbitMQ 削峰填谷**。应用层只负责在 Redis 中扣减缓存库存，一旦成功，不立即写库，而是将订单信息扔进 RabbitMQ 后立即给用户返回"排队中"。后台消费者按照数据库能承受的速率平滑拉取消息并执行写库操作。
+
+### 4.3 如何防止恶意刷单？
+
+**方案：Gin 中间件 + Redis 限流**。
+
+1. **隐藏秒杀接口：** 秒杀开始前接口随机动态生成。
+2. **频次限制：** 针对单用户 ID 和单 IP，利用 Redis 令牌桶/固定窗口算法，限制每秒访问次数（例如限制 1秒/5次）。
+
+## 📁 5. 项目目录结构
+
+```
+Secgo-Mall/
+├── cmd/
+│   └── secgo-mall/
+│       └── main.go              # 应用程序启动入口
+├── config/
+│   ├── config.go                # Viper 配置初始化
+│   ├── config.yaml              # 配置文件（包含敏感信息，不提交）
+│   └── config.example.yaml       # 配置模板（供开发者复制使用）
+├── internal/
+│   ├── api/
+│   │   └── handlers/
+│   │       ├── user.go          # 用户接口处理函数（Register / Login）
+│   │       └── dto/
+│   │           └── user.go      # 用户相关请求结构体（RegisterRequest / LoginRequest）
+│   ├── middleware/
+│   │   └── auth.go              # JWT 鉴权中间件
+│   ├── model/
+│   │   ├── user.go              # 用户数据模型
+│   │   ├── product.go           # 商品数据模型
+│   │   ├── seckill.go           # 秒杀活动数据模型
+│   │   └── order.go             # 订单数据模型
+│   ├── repository/
+│   │   ├── mysql.go              # MySQL 初始化与连接管理
+│   │   └── user.go              # 用户数据访问层
+│   └── service/
+│       └── user.go              # 用户业务逻辑层（注册、登录）
+├── pkg/
+│   ├── jwtx/
+│   │   └── jwt.go               # JWT 生成与解析工具
+│   └── response/
+│       └── response.go          # 统一 API 响应格式封装
+├── go.mod
+├── go.sum
+├── README.md
+└── Secgo-Mall.md                # 项目设计文档
+```
+
+## 📊 6. 数据模型
+
+### ER 图
+
+```mermaid
+erDiagram
+    USER ||--o{ ORDER : "下单"
+    PRODUCT ||--o{ SECKILL : "举办活动"
+    PRODUCT ||--o{ ORDER : "包含"
+    SECKILL ||--o{ ORDER : "生成"
+
+    USER {
+        uint uid PK "用户ID"
+        string username "用户名"
+        string email "邮箱"
+        string phone "手机号"
+        string password "密码（bcrypt加密）"
+        datetime created_at "注册时间"
+    }
+
+    PRODUCT {
+        uint product_id PK "商品ID"
+        string name "商品名称"
+        text description "商品描述"
+        decimal price "商品价格"
+        int stock "商品库存"
+        datetime created_at "创建时间"
+    }
+
+    SECKILL {
+        uint seckill_id PK "秒杀ID"
+        uint product_id FK "关联商品ID"
+        string name "秒杀活动名称"
+        decimal price "秒杀价格"
+        int stock "秒杀库存"
+        datetime start_time "开始时间"
+        datetime end_time "结束时间"
+        int status "状态（0=未开始 1=进行中 2=已结束）"
+        datetime created_at "创建时间"
+    }
+
+    ORDER {
+        uint order_id PK "订单ID"
+        uint user_id FK "用户ID"
+        uint product_id FK "商品ID"
+        uint seckill_id FK "秒杀ID"
+        decimal amount "订单金额"
+        int status "状态（0=待支付 1=已支付 2=已取消 3=已退款）"
+        datetime created_at "创建时间"
+        datetime updated_at "更新时间"
+    }
+```
+
+### 秒杀活动状态机
+
+```mermaid
+stateDiagram-v2
+    [*] --> 未开始: 创建活动
+    未开始 --> 进行中: 到达开始时间
+    进行中 --> 已结束: 到达结束时间
+    已结束 --> [*]
+```
+
+### 订单状态机
+
+```mermaid
+stateDiagram-v2
+    [*] --> 待支付
+    待支付 --> 已支付: 用户支付
+    待支付 --> 已取消: 用户取消
+    已支付 --> 已退款: 申请退款
+    已支付 --> [*]
+    已取消 --> [*]
+    已退款 --> [*]
+```
+
+## 🚀 7. 已完成功能
+
+| 功能 | 接口 | 说明 |
+|---|---|---|
+| 用户注册 | `POST /api/user/register` | 用户名/邮箱/手机号去重 + bcrypt 加密密码 |
+| 用户登录 | `POST /api/user/login` | 用户名 + bcrypt 验证 + JWT Token |
+| 鉴权中间件 | — | Bearer Token 解析，用户信息注入 Context |
+| 健康检查 | `GET /ping` | 服务可用性验证 |
+
+## 🔧 8. 快速启动
+
+### 8.1 环境准备
+
+- Go 1.21+
+- MySQL 8.0+
+- Redis（待集成）
+- RabbitMQ（待集成）
+
+### 8.2 配置
+
+```bash
+# 复制配置模板
+cp config/config.example.yaml config/config.yaml
+
+# 编辑 config/config.yaml，填写数据库密码等配置
+```
+
+### 8.3 启动
+
+```bash
+go mod tidy
+go run cmd/secgo-mall/main.go
+```
+
+### 8.4 接口测试
+
+**注册用户：**
+```bash
+curl -X POST http://localhost:8080/api/user/register \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin","email":"admin@secgo.com","phone":"+8613800000000","password":"admin123"}'
+```
+
+**登录获取 Token：**
+```bash
+curl -X POST http://localhost:8080/api/user/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":"admin123"}'
+```
+
+**访问受保护接口（需替换 `<TOKEN>`）：**
+```bash
+curl http://localhost:8080/api/user/info \
+  -H "Authorization: Bearer <TOKEN>"
+```
+
+## 🗺️ 9. 开发路线图
+
+- [x] **Phase 1** — 用户模块（Register / Login / JWT）
+- [ ] **Phase 2** — Redis 集成（连接、库存预热、Lua 脚本）
+- [ ] **Phase 3** — RabbitMQ 集成（消息队列生产者与消费者）
+- [ ] **Phase 4** — 秒杀核心（商品管理、秒杀活动、抢购接口）
+- [ ] **Phase 5** — 防护与工具（限流中间件、日志组件）
+- [ ] **Phase 6** — 订单与支付（订单查询、支付回调）
