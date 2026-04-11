@@ -7,3 +7,9 @@ type RegisterRequest struct {
 	Phone    string `json:"phone" binding:"required,e164"`             // 手机号，必填，必须符合E.164国际电话号码格式
 	Password string `json:"password" binding:"required,min=6,max=255"` // 密码，必填，长度限制为6-255个字符
 }
+
+// LoginRequest 定义了用户登录请求的DTO结构体，包含用户名和密码字段
+type LoginRequest struct {
+	Username string `json:"username" binding:"required"` // 用户名，必填
+	Password string `json:"password" binding:"required"` // 密码，必填
+}

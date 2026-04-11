@@ -44,3 +44,22 @@ func Register(req *dto.RegisterRequest) (*model.User, error) {
 
 	return user, nil
 }
+
+func Login(req *dto.LoginRequest) (*model.User, error) {
+	// 根据用户名获取用户
+	var user *model.User
+	var err error
+
+	user, err = repository.GetUserByUsername(req.Username)
+	if err != nil {
+		return nil, errors.New("User not found")
+	}
+
+	// bcrypt验证密码
+	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(req.Password)); err != nil {
+		return nil, errors.New("invalid password")
+	}
+
+	return user, nil
+
+}

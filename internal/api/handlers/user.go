@@ -32,3 +32,29 @@ func Register(c *gin.Context) {
 		"createdAt": user.CreatedAt,
 	})
 }
+
+func Login(c *gin.Context) {
+	var req dto.LoginRequest
+
+	// 绑定请求参数到DTO结构体，并进行验证
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Fail(c, 400, "invalid request parameters: "+err.Error())
+		return
+	}
+
+	// 调用服务层的登录逻辑
+	user, err := service.Login(&req)
+	if err != nil {
+		response.Fail(c, 401, "login failed: "+err.Error())
+		return
+	}
+
+	// 登录成功，返回用户信息（不包含密码）
+	response.Sucess(c, gin.H{
+		"uid":       user.Uid,
+		"username":  user.Username,
+		"email":     user.Email,
+		"phone":     user.Phone,
+		"createdAt": user.CreatedAt,
+	})
+}

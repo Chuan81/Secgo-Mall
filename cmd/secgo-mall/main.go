@@ -25,6 +25,7 @@ func main() {
 
 	// 注册API路由
 	r.POST("/api/user/register", handlers.Register)
+	r.POST("/api/user/login", handlers.Login)
 
 	// 注册一个健康检查的路由，用来测试服务是否正常运行
 	r.GET("/ping", func(c *gin.Context) {
