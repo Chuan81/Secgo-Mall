@@ -13,7 +13,7 @@ import (
 // DB 是一个全局变量，用于存储数据库连接实例
 var DB *gorm.DB
 
-// InitDB 初始化数据库连接
+// InitMySQL 初始化数据库连接
 func InitMySQL() {
 	dbCfg := config.GlobalConfig.Database
 	// 按照 GORM 的要求拼接 MySQL DSN (Data Source Name)
@@ -28,7 +28,7 @@ func InitMySQL() {
 	log.Println("MySQL connected successfully.")
 
 	// AutoMigrate 会根据 User 结构体自动创建或更新数据库表结构
-	if err := DB.AutoMigrate(&model.User{}); err != nil {
+	if err := DB.AutoMigrate(&model.User{}, &model.Product{}, &model.Seckill{}, &model.Order{}); err != nil {
 		log.Fatalf("Failed to auto migrate tables: %v", err)
 	}
 }
