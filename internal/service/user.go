@@ -3,9 +3,11 @@ package service
 import (
 	"errors"
 
+	"github.com/Chuan81/secgo-mall/config"
 	"github.com/Chuan81/secgo-mall/internal/api/handlers/dto"
 	"github.com/Chuan81/secgo-mall/internal/model"
 	"github.com/Chuan81/secgo-mall/internal/repository"
+	"github.com/Chuan81/secgo-mall/pkg/jwtx"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -45,21 +47,23 @@ func Register(req *dto.RegisterRequest) (*model.User, error) {
 	return user, nil
 }
 
-func Login(req *dto.LoginRequest) (*model.User, error) {
-	// 根据用户名获取用户
-	var user *model.User
-	var err error
-
-	user, err = repository.GetUserByUsername(req.Username)
+func Login(req *dto.LoginRequest) (*model.User, string, error) {
+	// 根据用户名查询用户
+	user, err := repository.GetUserByUsername(req.Username)
 	if err != nil {
-		return nil, errors.New("User not found")
+		return nil, "", errors.New("User not found")
 	}
 
 	// bcrypt验证密码
 	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(req.Password)); err != nil {
-		return nil, errors.New("invalid password")
+		return nil, "", errors.New("invalid password")
 	}
 
-	return user, nil
+	// 传参生成JWT token
+	token, err := jwtx.GenerateToken(user.Uid, user.Username, config.GlobalConfig.JWT.Secret, config.GlobalConfig.JWT.Expire)
+	if err != nil {
+		return nil, "", errors.New("failed to generate token")
+	}
 
+	return user, token, nil
 }

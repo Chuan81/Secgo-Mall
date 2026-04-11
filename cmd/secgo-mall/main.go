@@ -6,7 +6,9 @@ import (
 
 	"github.com/Chuan81/secgo-mall/config"
 	"github.com/Chuan81/secgo-mall/internal/api/handlers"
+	"github.com/Chuan81/secgo-mall/internal/middleware"
 	database "github.com/Chuan81/secgo-mall/internal/repository"
+	"github.com/Chuan81/secgo-mall/pkg/response"
 	"github.com/gin-gonic/gin"
 )
 
@@ -23,9 +25,24 @@ func main() {
 	// 创建一个带默认中间件(Logger 和 Recovery) 的路由器
 	r := gin.Default()
 
-	// 注册API路由
+	// 无需鉴权的公共路由
 	r.POST("/api/user/register", handlers.Register)
 	r.POST("/api/user/login", handlers.Login)
+
+	// 需要鉴权的私有路由
+	protected := r.Group("/api")
+	protected.Use(middleware.JWTAuth()) // 使用JWT鉴权中间件
+	{
+		// 在这里定义需要鉴权的路由
+		protected.GET("/user/info", func(c *gin.Context) {
+			uid, _ := c.Get("uid")
+			username, _ := c.Get("username")
+			response.Sucess(c, gin.H{
+				"uid":      uid,
+				"username": username,
+			})
+		})
+	}
 
 	// 注册一个健康检查的路由，用来测试服务是否正常运行
 	r.GET("/ping", func(c *gin.Context) {

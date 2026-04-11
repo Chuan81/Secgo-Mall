@@ -43,7 +43,7 @@ func Login(c *gin.Context) {
 	}
 
 	// 调用服务层的登录逻辑
-	user, err := service.Login(&req)
+	user, token, err := service.Login(&req)
 	if err != nil {
 		response.Fail(c, 401, "login failed: "+err.Error())
 		return
@@ -51,10 +51,8 @@ func Login(c *gin.Context) {
 
 	// 登录成功，返回用户信息（不包含密码）
 	response.Sucess(c, gin.H{
-		"uid":       user.Uid,
-		"username":  user.Username,
-		"email":     user.Email,
-		"phone":     user.Phone,
-		"createdAt": user.CreatedAt,
+		"uid":      user.Uid,
+		"username": user.Username,
+		"token":    token,
 	})
 }

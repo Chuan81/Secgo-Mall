@@ -1,0 +1,14 @@
+server:
+  port: 8080
+  mode: "debug"
+
+database:
+  host: "127.0.0.1"
+  port: 3306
+  user: "root"
+  password: "your_password_here"
+  dbname: "secgo_mall"
+
+jwt:
+  secret: "your_secret_key_here"
+  expire: 7200 # JWT 过期时间，单位为秒（2小时）
