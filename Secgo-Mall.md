@@ -153,9 +153,11 @@ seckill-mall/
 │   └── main.go         # 启动文件
 ├── config/             # 配置相关
 │   ├── config.yaml     # 配置文件
-│   └── viper.go        # Viper 初始化
+│   └── config.go       # config 初始化
 ├── internal/           # 内部业务代码 (不对外暴露)
 │   ├── api/            # 控制器/路由处理层 (Gin Handlers)
+│   │   ├── contorler/
+│   │   └── handlers/
 │   ├── middleware/     # 中间件 (JWT, 限流等)
 │   ├── model/          # 数据模型 (Gorm Models)
 │   ├── repository/     # 数据访问层 (MySQL 交互)

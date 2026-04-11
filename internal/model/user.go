@@ -1,10 +1,12 @@
 package model
 
-import "time"
+import (
+	"time"
+)
 
-// User 定义了用户模型，包含ID、用户名、邮箱和密码等字段
+// User 对应数据库中的 user 表
 type User struct {
-	Uid       uint      `gorm:"primaryKey;column:uid;autoIncrement" json:"uid"`            // 用户ID，主键
+	Uid       uint      `gorm:"primaryKey;column:uid;autoIncrement" json:"uid"`
 	Username  string    `gorm:"column:username;type:varchar(20);not null" json:"username"` // 用户名，唯一且不能为空
 	Email     string    `gorm:"column:email;type:varchar(100);uniqueIndex" json:"email"`
 	Phone     string    `gorm:"column:phone;type:varchar(20);uniqueIndex" json:"phone"`

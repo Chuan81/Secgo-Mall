@@ -1,10 +1,10 @@
-package database
+package repository
 
 import (
 	"fmt"
 	"log"
 
-	config "github.com/Chuan81/secgo-mall/configs"
+	"github.com/Chuan81/secgo-mall/config"
 	"github.com/Chuan81/secgo-mall/internal/model"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
@@ -20,7 +20,8 @@ func InitMySQL() {
 	dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local",
 		dbCfg.User, dbCfg.Password, dbCfg.Host, dbCfg.Port, dbCfg.DbName)
 
-	DB, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
+	var err error
+	DB, err = gorm.Open(mysql.Open(dsn), &gorm.Config{})
 	if err != nil {
 		log.Fatalf("Failed to connect to MySQL: %v", err)
 	}

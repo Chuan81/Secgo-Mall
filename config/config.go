@@ -32,8 +32,8 @@ var GlobalConfig *Config
 
 // InitConfig 初始化Viper并加载配置文件
 func InitConfig() {
-	viper.SetConfigFile("configs/config.yaml") // 配置文件路径
-	viper.SetConfigType("yaml")                // 配置文件类型
+	viper.SetConfigFile("config/config.yaml") // 配置文件路径
+	viper.SetConfigType("yaml")               // 配置文件类型
 
 	if err := viper.ReadInConfig(); err != nil { // 读取配置文件
 		log.Fatalf("Error reading config file: %v", err)
