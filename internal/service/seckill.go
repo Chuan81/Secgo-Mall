@@ -1,0 +1,101 @@
+package service
+
+import (
+	"errors"
+	"time"
+
+	"github.com/Chuan81/secgo-mall/internal/api/handlers/dto"
+	"github.com/Chuan81/secgo-mall/internal/cache"
+	"github.com/Chuan81/secgo-mall/internal/model"
+	"github.com/Chuan81/secgo-mall/internal/repository"
+)
+
+// CreateSeckill 创建秒杀活动
+func CreateSeckill(req *dto.CreateSeckillRequest) (*model.Seckill, error) {
+	// 校验商品是否存在
+	_, err := repository.GetProductByID(req.ProductID)
+	if err != nil {
+		return nil, errors.New("product not found")
+	}
+
+	// 根据时间自动设置状态
+	now := time.Now()
+	startTime := time.Unix(req.StartTime, 0)
+	endTime := time.Unix(req.EndTime, 0)
+
+	var status int
+	if now.Before(startTime) {
+		status = 0 // 未开始
+	} else if now.After(endTime) {
+		status = 2 // 已结束
+	} else {
+		status = 1 // 进行中
+	}
+
+	// 创建秒杀活动
+	seckill := &model.Seckill{
+		ProductId: req.ProductID,
+		Name:      req.Name,
+		Price:     req.Price,
+		Stock:     req.Stock,
+		StartTime: time.Unix(req.StartTime, 0),
+		EndTime:   time.Unix(req.EndTime, 0),
+		Status:    status, // 未开始
+	}
+
+	if err := repository.CreateSeckill(seckill); err != nil {
+		return nil, err
+	}
+
+	// Redis库存预热
+	cache.PreloadStock(seckill.SeckillId, seckill.Stock)
+
+	return seckill, nil
+}
+
+// GetActiveSeckillList 获取活跃的秒杀活动列表
+func GetActiveSeckillList() ([]*model.Seckill, error) {
+	return repository.GetActiveSeckillList()
+}
+
+// GetAllSeckillList 获取历史秒杀活动列表
+func GetAllSeckillList() ([]*model.Seckill, error) {
+	return repository.GetAllSeckillList()
+}
+
+// SeckillPurchase 秒杀活动下单逻辑
+// 返回值 1: 成功, 0: 库存不足, -1: 系统错误, -2: 活动未开始, -3: 活动已结束
+func SeckillPurchase(seckillId, userId uint) (int, error) {
+	// 校验秒杀活动是否存在
+	seckill, err := repository.GetSeckillByID(seckillId)
+	if err != nil {
+		return -1, errors.New("seckill not found")
+	}
+
+	// 获取当前时间
+	now := time.Now()
+
+	// 校验秒杀活动是否正在进行
+	if now.Before(seckill.StartTime) {
+		return -2, errors.New("seckill not started")
+	}
+	if now.After(seckill.EndTime) {
+		return -3, errors.New("seckill ended")
+	}
+
+	// 调用Lua脚本原子扣减Redis库存
+	result, err := cache.DeductStock(seckillId)
+	if err != nil {
+		return -1, err
+	}
+	// 库存不足
+	if result == 0 {
+		return 0, errors.New("stock not enough")
+	}
+	// 库存未初始化
+	if result == -1 {
+		return -1, errors.New("stock not initialized")
+	}
+
+	return 1, nil // 返回订单创建成功信息
+}

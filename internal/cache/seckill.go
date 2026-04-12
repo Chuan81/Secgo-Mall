@@ -10,17 +10,17 @@ import (
 var ctx = context.Background()
 
 // StockKey 生成秒杀库存的Redis Key
-func StockKey(seckillId int) string {
+func StockKey(seckillId uint) string {
 	return fmt.Sprintf("seckill:stock:%d", seckillId)
 }
 
 // UserBuyKey 生成用户购买记录的Redis Key
-func UserBuyKey(seckillId int, userId uint) string {
+func UserBuyKey(seckillId, userId uint) string {
 	return fmt.Sprintf("seckill:user:%d:%d", seckillId, userId)
 }
 
 // PreloadStock 预加载秒杀库存到Redis
-func PreloadStock(seckillId int, stock int) error {
+func PreloadStock(seckillId uint, stock int) error {
 	return Rdb.Set(ctx, StockKey(seckillId), stock, 0).Err() // 设置一个过期时间，防止库存数据长时间占用Redis
 }
 
@@ -38,7 +38,7 @@ return 1 -- 扣减成功
 `)
 
 // DeductStock 扣减秒杀库存，返回是否成功
-func DeductStock(seckillId int) (int, error) {
+func DeductStock(seckillId uint) (int, error) {
 	result, err := deductStockScript.Run(ctx, Rdb, []string{StockKey(seckillId)}).Int()
 	if err != nil {
 		return -1, err // 处理Redis错误

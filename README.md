@@ -146,8 +146,12 @@ Secgo-Mall/
 │   ├── api/
 │   │   └── handlers/
 │   │       ├── user.go          # 用户接口处理函数（Register / Login）
+│   │       ├── product.go       # 商品接口处理函数
+│   │       ├── seckill.go       # 秒杀接口处理函数
 │   │       └── dto/
-│   │           └── user.go      # 用户相关请求结构体
+│   │           ├── user.go      # 用户相关请求结构体
+│   │           ├── product.go   # 商品相关请求结构体
+│   │           └── seckill.go   # 秒杀相关请求结构体
 │   ├── cache/
 │   │   ├── redis.go             # Redis 初始化与连接管理
 │   │   └── seckill.go           # 秒杀库存操作（预热、Lua 脚本扣减）
@@ -160,9 +164,13 @@ Secgo-Mall/
 │   │   └── order.go             # 订单数据模型
 │   ├── repository/
 │   │   ├── mysql.go             # MySQL 初始化与连接管理
-│   │   └── user.go              # 用户数据访问层
+│   │   ├── user.go              # 用户数据访问层
+│   │   ├── product.go          # 商品数据访问层
+│   │   └── seckill.go          # 秒杀数据访问层
 │   └── service/
-│       └── user.go              # 用户业务逻辑层（注册、登录）
+│       ├── user.go              # 用户业务逻辑层（注册、登录）
+│       ├── product.go          # 商品业务逻辑层
+│       └── seckill.go          # 秒杀业务逻辑层
 ├── pkg/
 │   ├── jwtx/
 │   │   └── jwt.go               # JWT 生成与解析工具
@@ -242,12 +250,12 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     [*] --> 待支付
-    待支付 --> 已支付: 用户支付
-    待支付 --> 已取消: 用户取消
+    待支付 --> 已支付: 支付成功
+    待支付 --> 已取消: 用户取消 / 超时未支付
     已支付 --> 已退款: 申请退款
-    已支付 --> [*]
-    已取消 --> [*]
-    已退款 --> [*]
+    已支付 --> [*]: 完成后归档
+    已取消 --> [*]: 归档
+    已退款 --> [*]: 归档
 ```
 
 ## 🚀 7. 已完成功能
@@ -257,6 +265,11 @@ stateDiagram-v2
 | 用户注册 | `POST /api/user/register` | 用户名/邮箱/手机号去重 + bcrypt 加密密码 |
 | 用户登录 | `POST /api/user/login` | 用户名 + bcrypt 验证 + JWT Token |
 | 鉴权中间件 | `internal/middleware/auth.go` | Bearer Token 解析，用户信息注入 Context |
+| 创建商品 | `POST /api/product/create` | 商品创建入库 |
+| 商品列表 | `GET /api/product/list` | 分页获取商品列表 |
+| 创建秒杀 | `POST /api/seckill/create` | 创建秒杀活动，自动根据时间设状态，Redis 库存预热 |
+| 秒杀列表 | `GET /api/seckill/list` | 获取进行中的秒杀活动（status=1） |
+| 抢购 | `POST /api/seckill/purchase` | Lua 脚本原子扣减 Redis 库存 |
 | Redis 连接 | `internal/cache/redis.go` | go-redis/v9 客户端初始化 |
 | 库存预热 | `internal/cache/seckill.go` | `PreloadStock` 将库存写入 Redis |
 | Lua 原子扣减 | `internal/cache/seckill.go` | `DeductStock` Lua 脚本保证扣减原子性 |
@@ -264,56 +277,13 @@ stateDiagram-v2
 
 ## 🔧 8. 快速启动
 
-### 8.1 环境准备
-
-- Go 1.21+
-- MySQL 8.0+
-- Redis（本地或 Docker 启动）
-- RabbitMQ（待集成）
-
-### 8.2 配置
-
-```bash
-# 复制配置模板
-cp config/config.example.yaml config/config.yaml
-
-# 编辑 config/config.yaml，填写数据库密码等配置
-```
-
-### 8.3 启动
-
-```bash
-go mod tidy
-go run cmd/secgo-mall/main.go
-```
-
-### 8.4 接口测试
-
-**注册用户：**
-```bash
-curl -X POST http://localhost:8080/api/user/register \
-  -H "Content-Type: application/json" \
-  -d '{"username":"admin","email":"admin@secgo.com","phone":"+8613800000000","password":"admin123"}'
-```
-
-**登录获取 Token：**
-```bash
-curl -X POST http://localhost:8080/api/user/login \
-  -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"admin123"}'
-```
-
-**访问受保护接口（需替换 `<TOKEN>`）：**
-```bash
-curl http://localhost:8080/api/user/info \
-  -H "Authorization: Bearer <TOKEN>"
-```
+详细接口测试请查阅：[接口测试指南](docs/api-test.md)
 
 ## 🗺️ 9. 开发路线图
 
 - [x] **Phase 1** — 用户模块（Register / Login / JWT）
 - [x] **Phase 2** — Redis 集成（连接、库存预热、Lua 脚本）
-- [ ] **Phase 3** — RabbitMQ 集成（消息队列生产者与消费者）
-- [ ] **Phase 4** — 秒杀核心（商品管理、秒杀活动、抢购接口）
+- [x] **Phase 3** — 秒杀核心（商品管理、秒杀活动、抢购接口）
+- [ ] **Phase 4** — RabbitMQ 集成（消息队列生产者与消费者）
 - [ ] **Phase 5** — 防护与工具（限流中间件、日志组件）
 - [ ] **Phase 6** — 订单与支付（订单查询、支付回调）
