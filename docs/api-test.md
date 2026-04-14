@@ -5,7 +5,7 @@
 - Go 1.21+
 - MySQL 8.0+
 - Redis（本地或 Docker 启动）
-- RabbitMQ（待集成）
+- RabbitMQ（本地或 Docker 启动，默认端口 5672）
 
 ## 快速启动
 
@@ -86,11 +86,20 @@ curl -X POST http://localhost:8080/api/seckill/create \
 需先登录获取 Token，替换 `<TOKEN>`：
 
 ```bash
-curl http://localhost:8080/api/seckill/list \
+curl http://localhost:8080/api/seckill/list/active \
   -H "Authorization: Bearer <TOKEN>"
 ```
 
-### 8. 抢购
+### 8. 查看历史秒杀活动
+
+需先登录获取 Token，替换 `<TOKEN>`：
+
+```bash
+curl http://localhost:8080/api/seckill/list/all \
+  -H "Authorization: Bearer <TOKEN>"
+```
+
+### 9. 抢购
 
 需先登录获取 Token，替换 `<TOKEN>`：
 
@@ -101,7 +110,16 @@ curl -X POST http://localhost:8080/api/seckill/purchase \
   -d '{"seckill_id":1}'
 ```
 
-### 9. 健康检查
+### 10. 查看我的订单
+
+需先登录获取 Token，替换 `<TOKEN>`：
+
+```bash
+curl http://localhost:8080/api/order/list \
+  -H "Authorization: Bearer <TOKEN>"
+```
+
+### 11. 健康检查
 
 无需鉴权：
 
@@ -127,11 +145,8 @@ redis-cli
 抢购成功后：
 
 ```bash
-> DECR seckill:stock:1
-(integer) 9
-
-> SET seckill:user:1:1 1
-OK
+> GET seckill:stock:1
+"9"  # 库存已由 Lua 脚本自动扣减
 ```
 
 ---
@@ -142,3 +157,43 @@ OK
 2. 添加请求并配置 `Authorization: Bearer {{token}}`
 3. 在 Tests 或 Pre-request Script 中提取登录接口返回的 token
 4. 使用 Collection Runner 批量执行
+
+---
+
+## RabbitMQ 验证
+
+抢购成功后，可通过 RabbitMQ 管理界面验证消息：
+
+```
+http://localhost:15672
+用户名: guest
+密码: guest
+```
+
+查看 `order_queue` 队列，确认消息已被消费者处理。
+
+---
+
+## MySQL 验证
+
+查看 `order` 表，确认订单已落库：
+
+```sql
+SELECT * FROM `order` WHERE user_id = 1;
+```
+
+---
+
+## 完整测试流程
+
+```
+1. POST /api/user/register        → 注册用户
+2. POST /api/user/login           → 登录获取 Token
+3. POST /api/product/create       → 创建商品
+4. GET  /api/product/list         → 验证商品创建
+5. POST /api/seckill/create       → 创建秒杀 + Redis 预热
+6. GET  /api/seckill/list/active  → 验证秒杀列表
+7. POST /api/seckill/purchase     → 抢购 + MQ 发送消息
+8. GET  /api/order/list           → 验证订单（需等消费者处理）
+9. redis-cli GET seckill:stock:1  → 验证 Redis 库存已扣减
+```

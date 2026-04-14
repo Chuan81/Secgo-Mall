@@ -35,12 +35,21 @@ type RedisConfig struct {
 	DB       int    `mapstructure:"db"`
 }
 
+type RabbitMQConfig struct {
+	Host     string `mapstructure:"host"`     // RabbitMQ服务器地址
+	Port     int    `mapstructure:"port"`     // 端口
+	User     string `mapstructure:"user"`     // 用户名
+	Password string `mapstructure:"password"` // 密码
+	Vhost    string `mapstructure:"vhost"`    // 虚拟主机
+}
+
 // Config 是整个项目的配置树
 type Config struct {
 	Server   ServerConfig   `mapstructure:"server"`   // 服务器相关配置
 	Database DatabaseConfig `mapstructure:"database"` // 数据库相关配置
 	JWT      JWTConfig      `mapstructure:"jwt"`      // JWT相关配置
 	Redis    RedisConfig    `mapstructure:"redis"`    // Redis相关配置
+	RabbitMQ RabbitMQConfig `mapstructure:"rabbitmq"` // RabbitMQ相关配置
 }
 
 // GlobalConfig 定义一个全局变量来存储加载的配置

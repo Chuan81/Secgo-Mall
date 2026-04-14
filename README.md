@@ -148,10 +148,12 @@ Secgo-Mall/
 │   │       ├── user.go          # 用户接口处理函数（Register / Login）
 │   │       ├── product.go       # 商品接口处理函数
 │   │       ├── seckill.go       # 秒杀接口处理函数
+│   │       ├── order.go         # 订单接口处理函数
 │   │       └── dto/
 │   │           ├── user.go      # 用户相关请求结构体
 │   │           ├── product.go   # 商品相关请求结构体
-│   │           └── seckill.go   # 秒杀相关请求结构体
+│   │           ├── seckill.go   # 秒杀相关请求结构体
+│   │           └── order.go     # 订单相关请求结构体
 │   ├── cache/
 │   │   ├── redis.go             # Redis 初始化与连接管理
 │   │   └── seckill.go           # 秒杀库存操作（预热、Lua 脚本扣减）
@@ -162,15 +164,22 @@ Secgo-Mall/
 │   │   ├── product.go           # 商品数据模型
 │   │   ├── seckill.go           # 秒杀活动数据模型
 │   │   └── order.go             # 订单数据模型
+│   ├── mq/
+│   │   ├── rabbitmq.go         # RabbitMQ 初始化连接
+│   │   ├── producer.go         # 消息生产者（发送订单消息）
+│   │   ├── consumer.go         # 消息消费者（异步创建订单）
+│   │   └── message.go          # 订单消息结构体
 │   ├── repository/
 │   │   ├── mysql.go             # MySQL 初始化与连接管理
 │   │   ├── user.go              # 用户数据访问层
 │   │   ├── product.go          # 商品数据访问层
-│   │   └── seckill.go          # 秒杀数据访问层
+│   │   ├── seckill.go          # 秒杀数据访问层
+│   │   └── order.go           # 订单数据访问层
 │   └── service/
 │       ├── user.go              # 用户业务逻辑层（注册、登录）
 │       ├── product.go          # 商品业务逻辑层
-│       └── seckill.go          # 秒杀业务逻辑层
+│       ├── seckill.go          # 秒杀业务逻辑层
+│       └── order.go            # 订单业务逻辑层
 ├── pkg/
 │   ├── jwtx/
 │   │   └── jwt.go               # JWT 生成与解析工具
@@ -266,13 +275,18 @@ stateDiagram-v2
 | 用户登录 | `POST /api/user/login` | 用户名 + bcrypt 验证 + JWT Token |
 | 鉴权中间件 | `internal/middleware/auth.go` | Bearer Token 解析，用户信息注入 Context |
 | 创建商品 | `POST /api/product/create` | 商品创建入库 |
-| 商品列表 | `GET /api/product/list` | 分页获取商品列表 |
+| 商品列表 | `GET /api/product/list` | 获取商品列表 |
 | 创建秒杀 | `POST /api/seckill/create` | 创建秒杀活动，自动根据时间设状态，Redis 库存预热 |
-| 秒杀列表 | `GET /api/seckill/list` | 获取进行中的秒杀活动（status=1） |
-| 抢购 | `POST /api/seckill/purchase` | Lua 脚本原子扣减 Redis 库存 |
+| 秒杀列表 | `GET /api/seckill/list/active` | 获取进行中的秒杀活动（status=1） |
+| 历史秒杀列表 | `GET /api/seckill/list/all` | 获取所有秒杀活动 |
+| 抢购 | `POST /api/seckill/purchase` | Lua 脚本原子扣减 Redis 库存 + MQ 异步下单 |
+| 订单列表 | `GET /api/order/list` | 获取当前用户订单列表 |
 | Redis 连接 | `internal/cache/redis.go` | go-redis/v9 客户端初始化 |
 | 库存预热 | `internal/cache/seckill.go` | `PreloadStock` 将库存写入 Redis |
 | Lua 原子扣减 | `internal/cache/seckill.go` | `DeductStock` Lua 脚本保证扣减原子性 |
+| RabbitMQ 连接 | `internal/mq/rabbitmq.go` | AMQP 连接初始化 |
+| MQ 生产者 | `internal/mq/producer.go` | `SendOrderMessage` 发送订单消息 |
+| MQ 消费者 | `internal/mq/consumer.go` | 异步消费消息，创建订单（带事务） |
 | 健康检查 | `GET /ping` | 服务可用性验证 |
 
 ## 🔧 8. 快速启动
@@ -284,6 +298,6 @@ stateDiagram-v2
 - [x] **Phase 1** — 用户模块（Register / Login / JWT）
 - [x] **Phase 2** — Redis 集成（连接、库存预热、Lua 脚本）
 - [x] **Phase 3** — 秒杀核心（商品管理、秒杀活动、抢购接口）
-- [ ] **Phase 4** — RabbitMQ 集成（消息队列生产者与消费者）
+- [x] **Phase 4** — RabbitMQ + 订单模块（异步下单、事务落库）
 - [ ] **Phase 5** — 防护与工具（限流中间件、日志组件）
-- [ ] **Phase 6** — 订单与支付（订单查询、支付回调）
+- [ ] **Phase 6** — 订单与支付（支付回调、退款）

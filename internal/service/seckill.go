@@ -7,6 +7,7 @@ import (
 	"github.com/Chuan81/secgo-mall/internal/api/handlers/dto"
 	"github.com/Chuan81/secgo-mall/internal/cache"
 	"github.com/Chuan81/secgo-mall/internal/model"
+	"github.com/Chuan81/secgo-mall/internal/mq"
 	"github.com/Chuan81/secgo-mall/internal/repository"
 )
 
@@ -97,5 +98,32 @@ func SeckillPurchase(seckillId, userId uint) (int, error) {
 		return -1, errors.New("stock not initialized")
 	}
 
+	// 扣减成功，发送订单消息到MQ
+	orderMsg := &mq.OrderMessage{
+		UserId:    userId,
+		SeckillId: seckillId,
+		ProductId: seckill.ProductId,
+		Amount:    seckill.Price,
+	}
+	if err := mq.SendOrderMessage(orderMsg); err != nil {
+		// MQ 发送失败日志告警（库存已扣，不应回滚）
+		println("MQ send failed:", err.Error())
+	}
+
 	return 1, nil // 返回订单创建成功信息
+
+	// // 无缓存测试部分：
+	// // 跳过 Redis，直接 UPDATE MySQL
+	// tx := repository.DB.Begin()
+	// result := tx.Model(&model.Seckill{}).
+	// 	Where("seckill_id = ? AND stock > 0", seckillId).
+	// 	Update("stock", gorm.Expr("stock - 1"))
+	// tx.Commit()
+
+	// if result.RowsAffected == 0 {
+	// 	return 0, errors.New("stock not enough")
+	// }
+
+	// // 不发 MQ，直接返回
+	// return 1, nil
 }

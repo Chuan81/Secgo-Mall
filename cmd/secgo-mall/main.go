@@ -8,6 +8,7 @@ import (
 	"github.com/Chuan81/secgo-mall/internal/api/handlers"
 	"github.com/Chuan81/secgo-mall/internal/cache"
 	"github.com/Chuan81/secgo-mall/internal/middleware"
+	"github.com/Chuan81/secgo-mall/internal/mq"
 	database "github.com/Chuan81/secgo-mall/internal/repository"
 	"github.com/Chuan81/secgo-mall/pkg/response"
 	"github.com/gin-gonic/gin"
@@ -22,6 +23,11 @@ func main() {
 
 	// 初始化Redis连接
 	cache.InitRedis()
+
+	// 初始化RabbitMQ并启动消费者
+	mq.InitRabbitMQ()
+	mq.StartConsumer()
+	mq.SetDB(database.DB)
 
 	// 使用全局配置设置Gin的运行模式
 	gin.SetMode(config.GlobalConfig.Server.Mode)
@@ -49,21 +55,22 @@ func main() {
 
 		// 创建商品
 		protected.POST("/product/create", handlers.CreateProduct)
-
 		// 获取商品列表
 		protected.GET("/product/list", handlers.GetProductList)
 
 		// 创建秒杀活动
 		protected.POST("/seckill/create", handlers.CreateSeckill)
-
 		// 获取用户现在可以参加的秒杀活动列表
 		protected.GET("/seckill/list/active", handlers.GetActiveSeckillList)
-
 		// 获取历史秒杀活动列表
 		protected.GET("/seckill/list/all", handlers.GetAllSeckillList)
-
 		// 下单
 		protected.POST("/seckill/purchase", handlers.SeckillPurchase)
+
+		// 用户获取名下订单列表
+		protected.GET("/order/list", handlers.GetOrderList)
+		// 管理员根据用户ID获取订单列表
+		protected.GET("/order/list/:user_id", handlers.GetOrderByUserID)
 	}
 
 	// 注册一个健康检查的路由，用来测试服务是否正常运行
