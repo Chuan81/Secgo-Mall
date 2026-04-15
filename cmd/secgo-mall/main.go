@@ -61,7 +61,8 @@ func main() {
 		protected.POST("/product/create", middleware.RequireAdmin(), handlers.CreateProduct)
 
 		// 下单
-		protected.POST("/seckill/purchase", handlers.SeckillPurchase)
+		// 抢购接口限流：每秒最多5次
+		protected.POST("/seckill/purchase", middleware.RateLimit(5), handlers.SeckillPurchase)
 		// 获取用户现在可以参加的秒杀活动列表
 		protected.GET("/seckill/list/active", handlers.GetActiveSeckillList)
 		// 获取历史秒杀活动列表
