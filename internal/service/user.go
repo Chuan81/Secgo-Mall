@@ -60,7 +60,7 @@ func Login(req *dto.LoginRequest) (*model.User, string, error) {
 	}
 
 	// 传参生成JWT token
-	token, err := jwtx.GenerateToken(user.Uid, user.Username, config.GlobalConfig.JWT.Secret, config.GlobalConfig.JWT.Expire)
+	token, err := jwtx.GenerateToken(user.Uid, user.Username, user.Role, config.GlobalConfig.JWT.Secret, config.GlobalConfig.JWT.Expire)
 	if err != nil {
 		return nil, "", errors.New("failed to generate token")
 	}

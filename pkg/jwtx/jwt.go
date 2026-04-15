@@ -10,14 +10,16 @@ import (
 type Claims struct {
 	Uid                  uint   `json:"uid"`      // 用户ID
 	Username             string `json:"username"` // 用户名
+	Role                 string `json:"role"`     // 权限
 	jwt.RegisteredClaims        // 继承标准的JWT注册声明
 }
 
 // GenerateToken 生成JWT token，接受用户ID、用户名、密钥和过期时间作为参数，返回生成的JWT字符串或错误
-func GenerateToken(uid uint, username, secrect string, expire int) (string, error) {
+func GenerateToken(uid uint, username, role, secrect string, expire int) (string, error) {
 	claims := Claims{
 		Uid:      uid,
 		Username: username,
+		Role:     role,
 		RegisteredClaims: jwt.RegisteredClaims{ // 继承标准的JWT注册声明
 			ExpiresAt: jwt.NewNumericDate(
 				time.Now().Add(time.Duration(expire) * time.Second),

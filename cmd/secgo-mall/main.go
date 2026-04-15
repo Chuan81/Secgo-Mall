@@ -47,30 +47,32 @@ func main() {
 		protected.GET("/user/info", func(c *gin.Context) {
 			uid, _ := c.Get("uid")
 			username, _ := c.Get("username")
+			role, _ := c.Get("role")
 			response.Sucess(c, gin.H{
 				"uid":      uid,
 				"username": username,
+				"role":     role,
 			})
 		})
 
-		// 创建商品
-		protected.POST("/product/create", handlers.CreateProduct)
 		// 获取商品列表
 		protected.GET("/product/list", handlers.GetProductList)
+		// 管理员创建商品
+		protected.POST("/product/create", middleware.RequireAdmin(), handlers.CreateProduct)
 
-		// 创建秒杀活动
-		protected.POST("/seckill/create", handlers.CreateSeckill)
+		// 下单
+		protected.POST("/seckill/purchase", handlers.SeckillPurchase)
 		// 获取用户现在可以参加的秒杀活动列表
 		protected.GET("/seckill/list/active", handlers.GetActiveSeckillList)
 		// 获取历史秒杀活动列表
 		protected.GET("/seckill/list/all", handlers.GetAllSeckillList)
-		// 下单
-		protected.POST("/seckill/purchase", handlers.SeckillPurchase)
+		// 管理员创建秒杀活动
+		protected.POST("/seckill/create", middleware.RequireAdmin(), handlers.CreateSeckill)
 
 		// 用户获取名下订单列表
 		protected.GET("/order/list", handlers.GetOrderList)
 		// 管理员根据用户ID获取订单列表
-		protected.GET("/order/list/:user_id", handlers.GetOrderByUserID)
+		protected.GET("/order/list/:user_id", middleware.RequireAdmin(), handlers.GetOrderByUserID)
 	}
 
 	// 注册一个健康检查的路由，用来测试服务是否正常运行

@@ -35,6 +35,7 @@ func JWTAuth() gin.HandlerFunc {
 
 		c.Set("uid", claims.Uid)           // 将解析后的用户ID存储在Gin的上下文中，供后续处理函数使用
 		c.Set("username", claims.Username) // 将解析后的用户名存储在Gin的上下文中，供后续处理函数使用
+		c.Set("role", claims.Role)         // 将解析后的用户角色存储在Gin的上下文中，供后续处理函数使用
 
 		c.Next() // 继续处理请求，调用下一个中间件或处理函数
 	}

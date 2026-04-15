@@ -131,7 +131,42 @@ sequenceDiagram
 1. **隐藏秒杀接口：** 秒杀开始前接口随机动态生成。
 2. **频次限制：** 针对单用户 ID 和单 IP，利用 Redis 令牌桶/固定窗口算法，限制每秒访问次数（例如限制 1秒/5次）。
 
-## 📁 5. 项目目录结构
+## 🔑 5. 权限控制（RBAC）
+
+### 5.1 角色定义
+
+| 角色 | 标识 | 说明 |
+|---|---|---|
+| 管理员 | `admin` | 拥有所有权限，可创建商品、创建秒杀活动、管理订单 |
+| 普通用户 | `user` | 只能操作自己的资源（抢购、查询自己的订单） |
+
+### 5.2 权限矩阵
+
+| 接口 | admin | user |
+|---|---|---|
+| `POST /api/user/register` | ✅ | ✅ |
+| `POST /api/user/login` | ✅ | ✅ |
+| `GET /api/user/info` | ✅ | ✅（只能查自己） |
+| `POST /api/product/create` | ✅ | ❌ |
+| `GET /api/product/list` | ✅ | ✅ |
+| `POST /api/seckill/create` | ✅ | ❌ |
+| `GET /api/seckill/list/active` | ✅ | ✅ |
+| `GET /api/seckill/list/all` | ✅ | ❌ |
+| `POST /api/seckill/purchase` | ✅ | ✅ |
+| `GET /api/order/list` | ✅ | ✅（只能查自己） |
+
+### 5.3 实现方案
+
+在 `model/user.go` 中新增 `Role` 字段，默认值为 `user`，管理员通过数据库直接修改。
+
+新增 `middleware/rbac.go` 中间件，拦截需要管理员权限的接口。
+
+```go
+// 示例：只有 admin 能创建商品
+protected.POST("/product/create", middleware.RequireAdmin(), handlers.CreateProduct)
+```
+
+## 📁 6. 项目目录结构
 
 ```
 Secgo-Mall/
@@ -158,7 +193,8 @@ Secgo-Mall/
 │   │   ├── redis.go             # Redis 初始化与连接管理
 │   │   └── seckill.go           # 秒杀库存操作（预热、Lua 脚本扣减）
 │   ├── middleware/
-│   │   └── auth.go              # JWT 鉴权中间件
+│   │   ├── auth.go              # JWT 鉴权中间件
+│   │   └── rbac.go              # RBAC 权限中间件（待实现）
 │   ├── model/
 │   │   ├── user.go              # 用户数据模型
 │   │   ├── product.go           # 商品数据模型
@@ -185,13 +221,15 @@ Secgo-Mall/
 │   │   └── jwt.go               # JWT 生成与解析工具
 │   └── response/
 │       └── response.go          # 统一 API 响应格式封装
+├── docs/
+│   └── api-test.md              # 接口测试指南
 ├── go.mod
 ├── go.sum
 ├── README.md
 └── Secgo-Mall.md                # 项目设计文档
 ```
 
-## 📊 6. 数据模型
+## 📊 7. 数据模型
 
 ### ER 图
 
@@ -208,6 +246,7 @@ erDiagram
         string email "邮箱"
         string phone "手机号"
         string password "密码（bcrypt加密）"
+        string role "角色（admin/user）"
         datetime created_at "注册时间"
     }
 
@@ -267,7 +306,7 @@ stateDiagram-v2
     已退款 --> [*]: 归档
 ```
 
-## 🚀 7. 已完成功能
+## 🚀 8. 已完成功能
 
 | 功能 | 接口/模块 | 说明 |
 |---|---|---|
@@ -289,11 +328,11 @@ stateDiagram-v2
 | MQ 消费者 | `internal/mq/consumer.go` | 异步消费消息，创建订单（带事务） |
 | 健康检查 | `GET /ping` | 服务可用性验证 |
 
-## 🔧 8. 快速启动
+## 🔧 9. 快速启动
 
 详细接口测试请查阅：[接口测试指南](docs/api-test.md)
 
-## 🗺️ 9. 开发路线图
+## 🗺️ 10. 开发路线图
 
 - [x] **Phase 1** — 用户模块（Register / Login / JWT）
 - [x] **Phase 2** — Redis 集成（连接、库存预热、Lua 脚本）

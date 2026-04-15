@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"strconv"
+
 	"github.com/Chuan81/secgo-mall/internal/api/handlers/dto"
 	"github.com/Chuan81/secgo-mall/internal/service"
 	"github.com/Chuan81/secgo-mall/pkg/response"
@@ -23,7 +25,9 @@ func GetOrderList(c *gin.Context) {
 // GetOrderByUserID 根据用户ID查询订单列表(管理员用)
 func GetOrderByUserID(c *gin.Context) {
 	var req dto.GetOrderByUserIDRequest
-	if err := c.ShouldBindQuery(&req); err != nil {
+	if uid, err := strconv.Atoi(c.Param("user_id")); err == nil {
+		req.UserID = uint(uid)
+	} else {
 		response.Fail(c, 400, "invalid parameters")
 		return
 	}
