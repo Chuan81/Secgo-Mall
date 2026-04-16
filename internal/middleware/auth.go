@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -30,6 +31,7 @@ func JWTAuth() gin.HandlerFunc {
 		// 如果解析过程中发生错误，返回401 Unauthorized错误
 		if err != nil {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"code": 401, "message": "invalid token: " + err.Error()})
+			slog.Warn("JWT parse failed", "error", err.Error())
 			return
 		}
 

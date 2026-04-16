@@ -154,6 +154,7 @@ sequenceDiagram
 | `GET /api/seckill/list/all` | ✅ | ❌ |
 | `POST /api/seckill/purchase` | ✅ | ✅ |
 | `GET /api/order/list` | ✅ | ✅（只能查自己） |
+| `GET /api/order/list/:user_id` | ✅（可查任意用户） | ❌ |
 
 ### 5.3 实现方案
 
@@ -194,7 +195,7 @@ Secgo-Mall/
 │   │   └── seckill.go           # 秒杀库存操作（预热、Lua 脚本扣减）
 │   ├── middleware/
 │   │   ├── auth.go              # JWT 鉴权中间件
-│   │   └── rbac.go              # RBAC 权限中间件（待实现）
+│   │   ├── rbac.go              # RBAC 权限中间件
 │   ├── model/
 │   │   ├── user.go              # 用户数据模型
 │   │   ├── product.go           # 商品数据模型
@@ -277,7 +278,7 @@ erDiagram
         uint product_id FK "商品ID"
         uint seckill_id FK "秒杀ID"
         decimal amount "订单金额"
-        int status "状态（0=待支付 1=已支付 2=已取消 3=已退款）"
+        int status "状态（0=待支付 1=已支付 2=已取消）"
         datetime created_at "创建时间"
         datetime updated_at "更新时间"
     }
@@ -300,10 +301,8 @@ stateDiagram-v2
     [*] --> 待支付
     待支付 --> 已支付: 支付成功
     待支付 --> 已取消: 用户取消 / 超时未支付
-    已支付 --> 已退款: 申请退款
     已支付 --> [*]: 完成后归档
     已取消 --> [*]: 归档
-    已退款 --> [*]: 归档
 ```
 
 ## 🚀 8. 已完成功能
@@ -327,6 +326,9 @@ stateDiagram-v2
 | MQ 生产者 | `internal/mq/producer.go` | `SendOrderMessage` 发送订单消息 |
 | MQ 消费者 | `internal/mq/consumer.go` | 异步消费消息，创建订单（带事务） |
 | 健康检查 | `GET /ping` | 服务可用性验证 |
+| RBAC 权限中间件 | `internal/middleware/rbac.go` | admin/user 角色区分，403 Forbidden |
+| 限流中间件 | `internal/middleware/ratelimit.go` | Redis INCR 滑动窗口，每用户每秒限次 |
+| 结构化日志 | `log/slog` | Go 1.21 内置 JSON 日志，Redis/RabbitMQ 连接日志 |
 
 ## 🔧 9. 快速启动
 
@@ -338,5 +340,5 @@ stateDiagram-v2
 - [x] **Phase 2** — Redis 集成（连接、库存预热、Lua 脚本）
 - [x] **Phase 3** — 秒杀核心（商品管理、秒杀活动、抢购接口）
 - [x] **Phase 4** — RabbitMQ + 订单模块（异步下单、事务落库）
-- [ ] **Phase 5** — 防护与工具（限流中间件、日志组件）
+- [x] **Phase 5** — 防护与工具（限流中间件、日志组件）
 - [ ] **Phase 6** — 订单与支付（支付回调、退款）

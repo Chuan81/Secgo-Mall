@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"log/slog"
 	"time"
 
 	"github.com/Chuan81/secgo-mall/internal/api/handlers/dto"
@@ -107,7 +108,12 @@ func SeckillPurchase(seckillId, userId uint) (int, error) {
 	}
 	if err := mq.SendOrderMessage(orderMsg); err != nil {
 		// MQ 发送失败日志告警（库存已扣，不应回滚）
-		println("MQ send failed:", err.Error())
+		// 原：println("MQ send failed:", err.Error())
+		slog.Warn("MQ send failed",
+			"seckill_id", seckillId,
+			"user_id", userId,
+			"error", err.Error(),
+		)
 	}
 
 	return 1, nil // 返回订单创建成功信息

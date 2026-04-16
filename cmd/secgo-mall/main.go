@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"log"
+	"log/slog"
+	"os"
 
 	"github.com/Chuan81/secgo-mall/config"
 	"github.com/Chuan81/secgo-mall/internal/api/handlers"
@@ -17,6 +19,15 @@ import (
 func main() {
 	// 初始化配置
 	config.InitConfig()
+
+	// 初始化slog
+	// 设置默认日志处理器为 JSON 格式，输出到标准输出
+	// 设置日志级别为 INFO
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+		Level: slog.LevelInfo,
+	})))
+
+	slog.Info("starting server", "port", config.GlobalConfig.Server.Port)
 
 	// 初始化数据库连接
 	database.InitMySQL()

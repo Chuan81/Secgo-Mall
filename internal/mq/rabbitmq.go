@@ -2,6 +2,8 @@ package mq
 
 import (
 	"fmt"
+	"log/slog"
+	"os"
 
 	"github.com/Chuan81/secgo-mall/config"
 	amqp "github.com/rabbitmq/amqp091-go"
@@ -30,7 +32,9 @@ func InitRabbitMQ() {
 	// 建立TCP连接
 	Conn, err = amqp.Dial(url)
 	if err != nil {
-		panic("RabbitMQ connection error:" + err.Error())
+		// 原：panic("RabbitMQ connection error:" + err.Error())
+		slog.Error("RabbitMQ connection error", "error", err.Error())
+		os.Exit(1)
 	}
 
 	// 创建一个Channel(相当于socket连接，用于收发消息)
@@ -52,5 +56,10 @@ func InitRabbitMQ() {
 		panic("RabbitMQ queue declare error:" + err.Error())
 	}
 
-	println("RabbitMQ connected successful")
+	// 原: println("RabbitMQ connected successful")
+	slog.Info("RabbitMQ connected successful",
+		"host", rCfg.Host,
+		"port", rCfg.Port,
+		"vhost", rCfg.Vhost,
+	)
 }

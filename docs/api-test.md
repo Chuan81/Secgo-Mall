@@ -119,7 +119,18 @@ curl http://localhost:8080/api/order/list \
   -H "Authorization: Bearer <TOKEN>"
 ```
 
-### 11. 健康检查
+### 11. 管理员查询指定用户订单
+
+需使用 admin 角色的 Token：
+
+```bash
+curl http://localhost:8080/api/order/list/1 \
+  -H "Authorization: Bearer <ADMIN_TOKEN>"
+```
+
+普通用户访问此接口会返回 403 Forbidden。
+
+### 12. 健康检查
 
 无需鉴权：
 
@@ -137,9 +148,6 @@ curl http://localhost:8080/ping
 redis-cli
 > GET seckill:stock:1
 "10"
-
-> GET seckill:user:1:1
-(nil)  # 暂无购买记录
 ```
 
 抢购成功后：
@@ -160,7 +168,32 @@ redis-cli
 
 ---
 
-## RabbitMQ 验证
+## 限流验证
+
+抢购接口已启用限流（每用户每秒最多 5 次），可使用 hey 或 Postman 批量请求验证：
+
+```bash
+# 连续发送 10 次抢购请求，预期：前 5 次成功，后 5 次返回 429
+hey -n 10 -m POST -H "Authorization: Bearer <TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"seckill_id":1}' \
+  http://localhost:8080/api/seckill/purchase
+```
+
+超过阈值的请求会收到：
+
+```json
+{
+    "code": 429,
+    "message": "too many requests, please try again later"
+}
+```
+
+服务日志中也会打印限流触发记录：
+
+```json
+{"time":"...","level":"WARN","msg":"rate limit triggered","uid":1,"key":"ratelimit:user:1","count":6}
+```
 
 抢购成功后，可通过 RabbitMQ 管理界面验证消息：
 
@@ -187,13 +220,15 @@ SELECT * FROM `order` WHERE user_id = 1;
 ## 完整测试流程
 
 ```
-1. POST /api/user/register        → 注册用户
-2. POST /api/user/login           → 登录获取 Token
-3. POST /api/product/create       → 创建商品
-4. GET  /api/product/list         → 验证商品创建
-5. POST /api/seckill/create       → 创建秒杀 + Redis 预热
-6. GET  /api/seckill/list/active  → 验证秒杀列表
-7. POST /api/seckill/purchase     → 抢购 + MQ 发送消息
-8. GET  /api/order/list           → 验证订单（需等消费者处理）
-9. redis-cli GET seckill:stock:1  → 验证 Redis 库存已扣减
+1. POST /api/user/register           → 注册用户
+2. POST /api/user/login              → 登录获取 Token
+3. POST /api/product/create          → 创建商品
+4. GET  /api/product/list            → 验证商品创建
+5. POST /api/seckill/create         → 创建秒杀 + Redis 预热
+6. GET  /api/seckill/list/active    → 验证秒杀列表
+7. POST /api/seckill/purchase        → 抢购 + MQ 发送消息
+8. GET  /api/order/list              → 验证当前用户订单（需等消费者处理）
+9. GET  /api/order/list/1           → 管理员查询指定用户订单
+10. redis-cli GET seckill:stock:1   → 验证 Redis 库存已扣减
+11. hey -n 10 ...                   → 验证限流（超量返回 429）
 ```

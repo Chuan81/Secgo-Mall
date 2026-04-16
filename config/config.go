@@ -35,6 +35,7 @@ type RedisConfig struct {
 	DB       int    `mapstructure:"db"`
 }
 
+// RabbitMQConfig 映射yaml文件中的RabbitMQ配置
 type RabbitMQConfig struct {
 	Host     string `mapstructure:"host"`     // RabbitMQ服务器地址
 	Port     int    `mapstructure:"port"`     // 端口

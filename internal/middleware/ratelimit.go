@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -46,6 +47,14 @@ func RateLimit(limit int) gin.HandlerFunc {
 				"code":    429,
 				"message": "too many requests, please try again later",
 			})
+
+			// 限流触发输出日志提醒
+			slog.Warn("rate limit triggered",
+				"uid", uid,
+				"key", key,
+				"count", count,
+			)
+
 			return
 		}
 
