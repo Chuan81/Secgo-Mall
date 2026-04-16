@@ -155,6 +155,9 @@ sequenceDiagram
 | `POST /api/seckill/purchase` | ✅ | ✅ |
 | `GET /api/order/list` | ✅ | ✅（只能查自己） |
 | `GET /api/order/list/:user_id` | ✅（可查任意用户） | ❌ |
+| `POST /api/order/cancel` | ✅（只能取消自己的） | ✅（只能取消自己的） |
+| `POST /api/order/refund` | ✅ | ❌ |
+| `POST /api/pay/callback` | ✅ | ✅ |
 
 ### 5.3 实现方案
 
@@ -278,7 +281,7 @@ erDiagram
         uint product_id FK "商品ID"
         uint seckill_id FK "秒杀ID"
         decimal amount "订单金额"
-        int status "状态（0=待支付 1=已支付 2=已取消）"
+        int status "状态（0=待支付 1=已支付 2=已取消 3=已退款）"
         datetime created_at "创建时间"
         datetime updated_at "更新时间"
     }
@@ -301,8 +304,10 @@ stateDiagram-v2
     [*] --> 待支付
     待支付 --> 已支付: 支付成功
     待支付 --> 已取消: 用户取消 / 超时未支付
+    已支付 --> 已退款: 管理员退款
     已支付 --> [*]: 完成后归档
     已取消 --> [*]: 归档
+    已退款 --> [*]: 归档
 ```
 
 ## 🚀 8. 已完成功能
@@ -329,6 +334,10 @@ stateDiagram-v2
 | RBAC 权限中间件 | `internal/middleware/rbac.go` | admin/user 角色区分，403 Forbidden |
 | 限流中间件 | `internal/middleware/ratelimit.go` | Redis INCR 滑动窗口，每用户每秒限次 |
 | 结构化日志 | `log/slog` | Go 1.21 内置 JSON 日志，Redis/RabbitMQ 连接日志 |
+| 模拟支付回调 | `POST /api/pay/callback` | 订单状态从待支付→已支付 |
+| 用户取消订单 | `POST /api/order/cancel` | 订单状态从待支付→已取消 |
+| 管理员退款 | `POST /api/order/refund` | 订单状态从已支付→已退款 |
+| 定时取消超时订单 | `service.TimeoutCancelJob` | 每分钟扫待支付超1分钟订单并取消 |
 
 ## 🔧 9. 快速启动
 
@@ -341,4 +350,4 @@ stateDiagram-v2
 - [x] **Phase 3** — 秒杀核心（商品管理、秒杀活动、抢购接口）
 - [x] **Phase 4** — RabbitMQ + 订单模块（异步下单、事务落库）
 - [x] **Phase 5** — 防护与工具（限流中间件、日志组件）
-- [ ] **Phase 6** — 订单与支付（支付回调、退款）
+- [x] **Phase 6** — 订单与支付（支付回调、取消、退款、定时取消）

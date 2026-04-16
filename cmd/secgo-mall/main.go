@@ -5,6 +5,7 @@ import (
 	"log"
 	"log/slog"
 	"os"
+	"time"
 
 	"github.com/Chuan81/secgo-mall/config"
 	"github.com/Chuan81/secgo-mall/internal/api/handlers"
@@ -12,6 +13,7 @@ import (
 	"github.com/Chuan81/secgo-mall/internal/middleware"
 	"github.com/Chuan81/secgo-mall/internal/mq"
 	database "github.com/Chuan81/secgo-mall/internal/repository"
+	"github.com/Chuan81/secgo-mall/internal/service"
 	"github.com/Chuan81/secgo-mall/pkg/response"
 	"github.com/gin-gonic/gin"
 )
@@ -39,6 +41,15 @@ func main() {
 	mq.InitRabbitMQ()
 	mq.StartConsumer()
 	mq.SetDB(database.DB)
+
+	// 定时任务：每分钟扫一次超时未付款订单并取消
+	go func() {
+		ticker := time.NewTicker(1 * time.Minute)
+		for range ticker.C {
+			// 定时任务：每分钟扫一次超时未付款订单并取消
+			service.TimeoutCancelJob()
+		}
+	}()
 
 	// 使用全局配置设置Gin的运行模式
 	gin.SetMode(config.GlobalConfig.Server.Mode)
@@ -83,6 +94,12 @@ func main() {
 
 		// 用户获取名下订单列表
 		protected.GET("/order/list", handlers.GetOrderList)
+		// 取消订单
+		protected.POST("/order/cancel", handlers.CancelOrder)
+		// 管理员退款
+		protected.POST("/order/refund", middleware.RequireAdmin(), handlers.RefundOrder)
+		// 模拟支付回调
+		protected.POST("/pay/callback", handlers.MockPayCallBack)
 		// 管理员根据用户ID获取订单列表
 		protected.GET("/order/list/:user_id", middleware.RequireAdmin(), handlers.GetOrderByUserID)
 	}

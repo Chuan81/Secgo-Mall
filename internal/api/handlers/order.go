@@ -40,3 +40,55 @@ func GetOrderByUserID(c *gin.Context) {
 
 	response.Sucess(c, orderList)
 }
+
+// MockPayCallBack 模拟支付回调接口
+func MockPayCallBack(c *gin.Context) {
+	var req dto.MockPayCallBackRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Fail(c, 400, "invalid request")
+		return
+	}
+
+	err := service.PayCallBack(req.OrderId)
+	if err != nil {
+		response.Fail(c, 500, err.Error())
+		return
+	}
+
+	response.Sucess(c, gin.H{"message": "payment confirmed"})
+}
+
+// CancelOrder 取消订单
+func CancelOrder(c *gin.Context) {
+	var req dto.CancelOrderRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Fail(c, 400, "invalid request")
+		return
+	}
+
+	uid, _ := c.Get("uid")
+	err := service.CancelOrder(req.OrderId, uid.(uint))
+	if err != nil {
+		response.Fail(c, 500, err.Error())
+		return
+	}
+
+	response.Sucess(c, gin.H{"message": "order canceled"})
+}
+
+// RefundOrder 管理员退款
+func RefundOrder(c *gin.Context) {
+	var req dto.RefundOrderRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Fail(c, 400, "invalid request")
+		return
+	}
+
+	err := service.RefundOrder(req.OrderId)
+	if err != nil {
+		response.Fail(c, 500, err.Error())
+		return
+	}
+
+	response.Sucess(c, gin.H{"message": "refund success"})
+}
