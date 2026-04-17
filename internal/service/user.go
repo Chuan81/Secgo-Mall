@@ -67,3 +67,25 @@ func Login(req *dto.LoginRequest) (*model.User, string, error) {
 
 	return user, token, nil
 }
+
+// UpdatePassword 修改密码
+func UpdatePassword(uid uint, oldPwd, newPwd string) error {
+	userId, err := repository.GetUserIdByUid(uid)
+	if err != nil {
+		return errors.New("user not found")
+	}
+
+	// 校验旧密码
+	if err := bcrypt.CompareHashAndPassword([]byte(userId.Password), []byte(oldPwd)); err != nil {
+		return errors.New("old password incorrect")
+	}
+
+	// 哈希新密码
+	hashed, err := bcrypt.GenerateFromPassword([]byte(newPwd), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+
+	// 更新密码
+	return repository.UpdatePassword(userId.Uid, string(hashed))
+}

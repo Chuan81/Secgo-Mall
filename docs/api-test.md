@@ -48,6 +48,17 @@ curl http://localhost:8080/api/user/info \
   -H "Authorization: Bearer <TOKEN>"
 ```
 
+### 3.1 修改密码
+
+登录后修改密码：
+
+```bash
+curl -X PUT http://localhost:8080/api/user/password \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <TOKEN>" \
+  -d '{"old_password":"123456","new_password":"654321"}'
+```
+
 ### 4. 创建商品
 
 需先登录获取 Token，替换 `<TOKEN>`：
@@ -59,12 +70,37 @@ curl -X POST http://localhost:8080/api/product/create \
   -d '{"name":"iPhone 16","description":"苹果旗舰","price":8999.00,"stock":100}'
 ```
 
-### 5. 查看商品列表
+### 4.1 商品详情
+
+```bash
+curl http://localhost:8080/api/product/info/1 \
+  -H "Authorization: Bearer <TOKEN>"
+```
+
+### 4.2 修改商品（admin）
+
+```bash
+curl -X PUT http://localhost:8080/api/product/update \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <ADMIN_TOKEN>" \
+  -d '{"product_id":1,"name":"iPhone 16 Pro","desc":"新配色","price":9999.00,"stock":50}'
+```
+
+### 4.3 删除商品（admin，软删除）
+
+```bash
+curl -X DELETE http://localhost:8080/api/product/delete \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <ADMIN_TOKEN>" \
+  -d '{"product_id":1}'
+```
+
+### 5. 查看商品列表（分页）
 
 需先登录获取 Token，替换 `<TOKEN>`：
 
 ```bash
-curl http://localhost:8080/api/product/list \
+curl "http://localhost:8080/api/product/list?page=1&size=10" \
   -H "Authorization: Bearer <TOKEN>"
 ```
 
@@ -81,21 +117,21 @@ curl -X POST http://localhost:8080/api/seckill/create \
 
 > 注意：`start_time` 和 `end_time` 为 Unix 时间戳（秒），需确保活动时间为未来。
 
-### 7. 查看进行中的秒杀活动
+### 7. 查看进行中的秒杀活动（分页）
 
 需先登录获取 Token，替换 `<TOKEN>`：
 
 ```bash
-curl http://localhost:8080/api/seckill/list/active \
+curl "http://localhost:8080/api/seckill/list/active?page=1&size=10" \
   -H "Authorization: Bearer <TOKEN>"
 ```
 
-### 8. 查看历史秒杀活动
+### 8. 查看历史秒杀活动（分页）
 
 需先登录获取 Token，替换 `<TOKEN>`：
 
 ```bash
-curl http://localhost:8080/api/seckill/list/all \
+curl "http://localhost:8080/api/seckill/list/all?page=1&size=10" \
   -H "Authorization: Bearer <TOKEN>"
 ```
 
@@ -110,21 +146,28 @@ curl -X POST http://localhost:8080/api/seckill/purchase \
   -d '{"seckill_id":1}'
 ```
 
-### 10. 查看我的订单
+### 10. 查看我的订单（分页）
 
 需先登录获取 Token，替换 `<TOKEN>`：
 
 ```bash
-curl http://localhost:8080/api/order/list \
+curl "http://localhost:8080/api/order/list?page=1&size=10" \
   -H "Authorization: Bearer <TOKEN>"
 ```
 
-### 11. 管理员查询指定用户订单
+### 10.1 订单详情
+
+```bash
+curl http://localhost:8080/api/order/info/1 \
+  -H "Authorization: Bearer <TOKEN>"
+```
+
+### 11. 管理员查询指定用户订单（分页）
 
 需使用 admin 角色的 Token：
 
 ```bash
-curl http://localhost:8080/api/order/list/1 \
+curl "http://localhost:8080/api/order/list/1?page=1&size=10" \
   -H "Authorization: Bearer <ADMIN_TOKEN>"
 ```
 
@@ -279,19 +322,25 @@ SELECT * FROM `order` WHERE user_id = 1;
 ## 完整测试流程
 
 ```
-1.  POST /api/user/register           → 注册用户
-2.  POST /api/user/login              → 登录获取 Token
-3.  POST /api/product/create          → 创建商品
-4.  GET  /api/product/list            → 验证商品创建
-5.  POST /api/seckill/create          → 创建秒杀 + Redis 预热
-6.  GET  /api/seckill/list/active    → 验证秒杀列表
-7.  POST /api/seckill/purchase        → 抢购 + MQ 发送消息
-8.  GET  /api/order/list              → 验证当前用户订单（需等消费者处理）
-9.  GET  /api/order/list/1           → 管理员查询指定用户订单
-10. POST /api/pay/callback            → 模拟支付回调（待支付→已支付）
-11. POST /api/order/cancel            → 用户取消订单（待支付→已取消）
-12. POST /api/order/refund            → 管理员退款（已支付→已退款）
-13. redis-cli GET seckill:stock:1     → 验证 Redis 库存已扣减
-14. hey -n 10 ...                    → 验证限流（超量返回 429）
-15. 等待1分钟                        → 验证定时取消超时订单
+1.  POST /api/user/register              → 注册用户
+2.  POST /api/user/login                 → 登录获取 Token
+3.  PUT  /api/user/password              → 修改密码
+4.  POST /api/product/create             → 创建商品
+5.  GET  /api/product/list?page=1&size=10              → 商品列表（分页）
+6.  GET  /api/product/info/1              → 商品详情
+7.  PUT  /api/product/update             → 修改商品（admin）
+8.  DELETE /api/product/delete            → 删除商品（admin，软删除）
+9.  POST /api/seckill/create             → 创建秒杀 + Redis 预热
+10. GET  /api/seckill/list/active?page=1&size=10     → 进行中秒杀（分页）
+11. GET  /api/seckill/list/all?page=1&size=10         → 历史秒杀（分页）
+12. POST /api/seckill/purchase           → 抢购 + MQ 发送消息
+13. GET  /api/order/list?page=1&size=10               → 用户订单列表（分页）
+14. GET  /api/order/info/1               → 订单详情
+15. POST /api/pay/callback               → 模拟支付回调（待支付→已支付）
+16. POST /api/order/cancel               → 用户取消订单（待支付→已取消）
+17. POST /api/order/refund               → 管理员退款（已支付→已退款）
+18. GET  /api/order/list/1?page=1&size=10              → 管理员查用户订单
+19. redis-cli GET seckill:stock:1      → 验证 Redis 库存已扣减
+20. hey -n 10 ...                      → 验证限流（超量返回 429）
+21. 等待1分钟                          → 验证定时取消超时订单
 ```

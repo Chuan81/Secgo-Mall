@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"strconv"
+
 	"github.com/Chuan81/secgo-mall/internal/api/handlers/dto"
 	"github.com/Chuan81/secgo-mall/internal/service"
 	"github.com/Chuan81/secgo-mall/pkg/response"
@@ -61,4 +63,54 @@ func GetProductList(c *gin.Context) {
 		"page":  req.Page,
 		"size":  req.Size,
 	})
+}
+
+// GetProductDetail 获取商品详情
+func GetProductDetail(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := strconv.ParseUint(idStr, 10, 64)
+	if err != nil {
+		response.Fail(c, 400, "invalid product id")
+		return
+	}
+
+	product, err := service.GetProductDetail(uint(id))
+	if err != nil {
+		response.Fail(c, 500, "failed to get product detail")
+		return
+	}
+
+	response.Sucess(c, product)
+}
+
+// UpdateProduct 管理员修改商品
+func UpdateProduct(c *gin.Context) {
+	var req dto.UpdateProductRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Fail(c, 400, "invalid request")
+		return
+	}
+
+	if err := service.UpdateProduct(&req); err != nil {
+		response.Fail(c, 500, err.Error())
+		return
+	}
+
+	response.Sucess(c, gin.H{"message": "product updated"})
+}
+
+// DeleteProduct 管理员下架商品（软删除）
+func DeleteProduct(c *gin.Context) {
+	var req dto.DeleteProductRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Fail(c, 400, "invalid request")
+		return
+	}
+
+	if err := service.DeleteProduct(req.ProductId); err != nil {
+		response.Fail(c, 500, err.Error())
+		return
+	}
+
+	response.Sucess(c, gin.H{"message": "product deleted"})
 }

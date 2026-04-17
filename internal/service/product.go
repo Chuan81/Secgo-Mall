@@ -27,3 +27,18 @@ func GetProductList() ([]*model.Product, error) {
 func GetProductListPaginated(page, size int) ([]*model.Product, int64, error) {
 	return repository.GetProductListPaginated(page, size)
 }
+
+// GetProductDetail 获取商品详情
+func GetProductDetail(id uint) (*model.Product, error) {
+	return repository.GetProductByID(id)
+}
+
+// UpdateProduct 管理员修改商品
+func UpdateProduct(req *dto.UpdateProductRequest) error {
+	return repository.UpdateProduct(req.ProductId, req.Name, req.Desc, req.Price, req.Stock)
+}
+
+// DeleteProduct 管理员下架商品（软删除）
+func DeleteProduct(id uint) error {
+	return repository.DeleteProduct(id)
+}

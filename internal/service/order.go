@@ -88,6 +88,12 @@ func GetOrderListPaginated(userId uint, page, size int) ([]*model.Order, int64, 
 	return repository.GetOrderListPaginated(userId, page, size)
 }
 
+// GetOrderListByUserIDPaginated 根据用户ID分页获取用户订单列表
 func GetOrderListByUserIDPaginated(userId uint, page, size int) ([]*model.Order, int64, error) {
 	return repository.GetOrderListByUserIDPaginated(userId, page, size)
+}
+
+// GetOrderDetail 获取订单详情
+func GetOrderDetail(orderId uint) (*model.Order, error) {
+	return repository.GetOrderByID(orderId)
 }

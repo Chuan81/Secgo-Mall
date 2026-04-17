@@ -13,3 +13,9 @@ type LoginRequest struct {
 	Username string `json:"username" binding:"required"` // 用户名，必填
 	Password string `json:"password" binding:"required"` // 密码，必填
 }
+
+// UpdatePasswordRequest 修改密码
+type UpdatePasswordRequest struct {
+	OldPassword string `json:"old_password" binding:"required"`
+	NewPassword string `json:"new_password" binding:"required"`
+}

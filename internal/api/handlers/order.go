@@ -125,3 +125,30 @@ func RefundOrder(c *gin.Context) {
 
 	response.Sucess(c, gin.H{"message": "refund success"})
 }
+
+// GetOrderDetail 获取订单详情
+func GetOrderDetail(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := strconv.ParseUint(idStr, 10, 64)
+	if err != nil {
+		response.Fail(c, 400, "invalid order id")
+		return
+	}
+
+	uid, _ := c.Get("uid")
+	role, _ := c.Get("role")
+
+	order, err := service.GetOrderDetail(uint(id))
+	if err != nil {
+		response.Fail(c, 404, "order not found")
+		return
+	}
+
+	// 普通用户只能查自己的订单
+	if role != "admin" && order.UserId != uid.(uint) {
+		response.Fail(c, 403, "permission denied")
+		return
+	}
+
+	response.Sucess(c, order)
+}

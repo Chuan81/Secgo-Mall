@@ -1,6 +1,10 @@
 package model
 
-import "time"
+import (
+	"time"
+
+	"gorm.io/gorm"
+)
 
 // Seckill 定义了秒杀活动的结构体，包含秒杀活动ID、关联的商品ID、秒杀活动名称、库存数量、开始时间、结束时间、状态和创建时间等字段
 type Seckill struct {
@@ -13,7 +17,8 @@ type Seckill struct {
 	EndTime   time.Time `gorm:"column:end_time;not null" json:"end_time"`                     // 秒杀活动结束时间，不能为空
 	Status    int       `gorm:"column:status;type:int;default:0" json:"status"`               // 秒杀活动状态，整数类型，不能为空
 	// （0：未开始，1：进行中，2：已结束）
-	CreatedAt time.Time `gorm:"column:created_at;autoCreateTime" json:"created_at"` // 秒杀活动创建时间，自动设置为当前时间
+	CreatedAt time.Time      `gorm:"column:created_at;autoCreateTime" json:"created_at"` // 秒杀活动创建时间，自动设置为当前时间
+	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at;index" json:"-"`                   // 秒杀活动删除时间(软删除)
 }
 
 func (Seckill) TableName() string {

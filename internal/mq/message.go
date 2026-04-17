@@ -6,5 +6,5 @@ type OrderMessage struct {
 	SeckillId  uint    `json:"seckill_id"`  // 秒杀活动ID
 	ProductId  uint    `json:"product_id"`  // 商品ID
 	Amount     float64 `json:"amount"`      // 订单金额
-	RetryConut int     `json:"retry_count"` // 重试次数
+	RetryCount int     `json:"retry_count"` // 重试次数
 }

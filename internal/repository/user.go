@@ -36,3 +36,15 @@ func GetUserByUsername(username string) (*model.User, error) {
 	}
 	return &user, nil
 }
+
+// GetUserIdByUid 根据UID获取用户
+func GetUserIdByUid(uid uint) (*model.User, error) {
+	var user model.User
+	err := DB.First(&user, uid).Error
+	return &user, err
+}
+
+// UpdatePassword 更新用户密码
+func UpdatePassword(uid uint, hashedPwd string) error {
+	return DB.Model(&model.User{}).Where("uid = ?", uid).Update("password", hashedPwd).Error
+}

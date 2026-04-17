@@ -56,3 +56,19 @@ func Login(c *gin.Context) {
 		"token":    token,
 	})
 }
+
+func UpdatePassword(c *gin.Context) {
+	var req dto.UpdatePasswordRequest
+	if err := c.ShouldBindBodyWithJSON(&req); err != nil {
+		response.Fail(c, 400, "invalid request")
+		return
+	}
+
+	uid, _ := c.Get("uid")
+	if err := service.UpdatePassword(uid.(uint), req.OldPassword, req.NewPassword); err != nil {
+		response.Fail(c, 500, err.Error())
+		return
+	}
+
+	response.Sucess(c, gin.H{"message": "password updated"})
+}

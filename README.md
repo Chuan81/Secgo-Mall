@@ -154,10 +154,15 @@ sequenceDiagram
 | `GET /api/seckill/list/all` | ✅ | ❌ |
 | `POST /api/seckill/purchase` | ✅ | ✅ |
 | `GET /api/order/list` | ✅ | ✅（只能查自己） |
+| `GET /api/order/info/:id` | ✅ | ✅（只能查自己） |
 | `GET /api/order/list/:user_id` | ✅（可查任意用户） | ❌ |
 | `POST /api/order/cancel` | ✅（只能取消自己的） | ✅（只能取消自己的） |
 | `POST /api/order/refund` | ✅ | ❌ |
 | `POST /api/pay/callback` | ✅ | ✅ |
+| `GET /api/product/info/:id` | ✅ | ✅ |
+| `PUT /api/product/update` | ✅ | ❌ |
+| `DELETE /api/product/delete` | ✅ | ❌ |
+| `PUT /api/user/password` | ✅ | ✅（只能改自己） |
 
 ### 5.3 实现方案
 
@@ -199,6 +204,8 @@ Secgo-Mall/
 │   ├── middleware/
 │   │   ├── auth.go              # JWT 鉴权中间件
 │   │   ├── rbac.go              # RBAC 权限中间件
+│   │   ├── ratelimit.go         # 限流中间件
+│   │   └── trace.go             # TraceID 链路追踪中间件
 │   ├── model/
 │   │   ├── user.go              # 用户数据模型
 │   │   ├── product.go           # 商品数据模型
@@ -223,8 +230,10 @@ Secgo-Mall/
 ├── pkg/
 │   ├── jwtx/
 │   │   └── jwt.go               # JWT 生成与解析工具
-│   └── response/
-│       └── response.go          # 统一 API 响应格式封装
+│   ├── response/
+│   │   └── response.go          # 统一 API 响应格式封装
+│   └── snowflake/
+│       └── snowflake.go        # 雪花算法 ID 生成器
 ├── docs/
 │   └── api-test.md              # 接口测试指南
 ├── go.mod
@@ -261,6 +270,7 @@ erDiagram
         decimal price "商品价格"
         int stock "商品库存"
         datetime created_at "创建时间"
+        datetime deleted_at "软删除时间（非空表示已删除）"
     }
 
     SECKILL {
@@ -273,10 +283,11 @@ erDiagram
         datetime end_time "结束时间"
         int status "状态（0=未开始 1=进行中 2=已结束）"
         datetime created_at "创建时间"
+        datetime deleted_at "软删除时间（非空表示已删除）"
     }
 
     ORDER {
-        uint order_id PK "订单ID"
+        uint order_id PK "订单ID（雪花算法生成）"
         uint user_id FK "用户ID"
         uint product_id FK "商品ID"
         uint seckill_id FK "秒杀ID"
@@ -338,6 +349,17 @@ stateDiagram-v2
 | 用户取消订单 | `POST /api/order/cancel` | 订单状态从待支付→已取消 |
 | 管理员退款 | `POST /api/order/refund` | 订单状态从已支付→已退款 |
 | 定时取消超时订单 | `service.TimeoutCancelJob` | 每分钟扫待支付超1分钟订单并取消 |
+| 分页查询 | 所有列表接口 | Page/Size 参数，Limit+Offset 避免全表扫描 |
+| 商品详情 | `GET /api/product/info/:id` | 获取单个商品完整信息 |
+| 修改商品 | `PUT /api/product/update` | admin 修改名称/描述/价格/库存 |
+| 删除商品 | `DELETE /api/product/delete` | admin 软删除，GORM 自动过滤已删除记录 |
+| 订单详情 | `GET /api/order/info/:id` | 用户只能查自己，admin 可查任意 |
+| 修改密码 | `PUT /api/user/password` | 校验旧密码后 bcrypt 更新 |
+| TraceID 中间件 | `internal/middleware/trace.go` | UUID 链路追踪，X-Trace-ID 响应头 |
+| 优雅启停 | `cmd/secgo-mall/main.go` | SIGINT/SIGTERM 捕获，Shutdown 5s 超时 |
+| MQ 消费者重试上限 | `internal/mq/consumer.go` | 最多重试 3 次，超限丢弃 |
+| 雪花算法订单号 | `pkg/snowflake/snowflake.go` | 64bit ID，防信息泄露 + 分库分表支持 |
+| GORM 闭包事务 | `internal/mq/consumer.go` | 自动 Panic Recover，防止数据库连接泄露 |
 
 ## 🔧 9. 快速启动
 
@@ -351,3 +373,4 @@ stateDiagram-v2
 - [x] **Phase 4** — RabbitMQ + 订单模块（异步下单、事务落库）
 - [x] **Phase 5** — 防护与工具（限流中间件、日志组件）
 - [x] **Phase 6** — 订单与支付（支付回调、取消、退款、定时取消）
+- [x] **Phase 7** — 收尾优化（雪花算法、优雅启停、TraceID、分页、软删除）

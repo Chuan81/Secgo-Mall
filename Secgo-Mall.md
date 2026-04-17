@@ -145,44 +145,68 @@ sequenceDiagram
 
 ## 📁 5. 项目目录结构
 
-Plaintext
-
 ```
-seckill-mall/
-├── cmd/                # 应用程序入口
-│   └── main.go         # 启动文件
-├── config/             # 配置相关
-│   ├── config.yaml     # 配置文件
-│   └── config.go       # config 初始化
-├── internal/           # 内部业务代码 (不对外暴露)
-│   ├── api/            # 控制器/路由处理层 (Gin Handlers)
-│   │   ├── contorler/
+Secgo-Mall/
+├── cmd/
+│   └── secgo-mall/
+│       └── main.go              # 应用程序启动入口（优雅启停）
+├── config/
+│   ├── config.go                # Viper 配置初始化
+│   ├── config.yaml              # 配置文件（包含敏感信息，不提交）
+│   └── config.example.yaml      # 配置模板（供开发者复制使用）
+├── internal/
+│   ├── api/
 │   │   └── handlers/
-│   ├── middleware/     # 中间件 (JWT, 限流等)
-│   ├── model/          # 数据模型 (Gorm Models)
-│   ├── repository/     # 数据访问层 (MySQL 交互)
-│   ├── service/        # 核心业务逻辑层 (秒杀逻辑)
-│   ├── cache/          # Redis 交互及 Lua 脚本
-│   └── mq/             # RabbitMQ 生产者与消费者
-├── pkg/                # 公共工具包 (可被其他项目引用)
-│   ├── jwtx/           # JWT 生成与解析工具
-│   ├── logger/         # 日志组件
-│   └── response/       # 统一 API 返回格式
-├── scripts/            # 部署/运维脚本 (Docker, SQL)
+│   │       ├── user.go          # 用户接口（Register / Login / UpdatePassword）
+│   │       ├── product.go       # 商品接口（CRUD + 详情）
+│   │       ├── seckill.go       # 秒杀接口（创建 / 列表 / 抢购）
+│   │       ├── order.go         # 订单接口（列表 / 详情 / 取消 / 退款 / 回调）
+│   │       └── dto/
+│   │           ├── common.go     # 通用 DTO（分页请求/响应）
+│   │           ├── user.go      # 用户相关请求结构体
+│   │           ├── product.go   # 商品相关请求结构体
+│   │           ├── seckill.go   # 秒杀相关请求结构体
+│   │           └── order.go     # 订单相关请求结构体
+│   ├── cache/
+│   │   ├── redis.go             # Redis 初始化与连接管理
+│   │   └── seckill.go           # 秒杀库存操作（预热、Lua 脚本扣减）
+│   ├── middleware/
+│   │   ├── auth.go              # JWT 鉴权中间件
+│   │   ├── rbac.go              # RBAC 权限中间件
+│   │   ├── ratelimit.go         # 限流中间件（Redis INCR 滑动窗口）
+│   │   └── trace.go             # TraceID 链路追踪中间件
+│   ├── model/
+│   │   ├── user.go              # 用户模型（Role 字段，bcrypt 密码）
+│   │   ├── product.go           # 商品模型（软删除）
+│   │   ├── seckill.go           # 秒杀模型（软删除）
+│   │   └── order.go             # 订单模型（雪花算法 ID）
+│   ├── mq/
+│   │   ├── rabbitmq.go          # RabbitMQ 初始化连接
+│   │   ├── producer.go          # 消息生产者
+│   │   ├── consumer.go          # 消息消费者（闭包事务 + 重试上限）
+│   │   └── message.go           # 订单消息结构体
+│   ├── repository/
+│   │   ├── mysql.go             # MySQL 初始化与 AutoMigrate
+│   │   ├── user.go              # 用户数据访问层
+│   │   ├── product.go           # 商品数据访问层
+│   │   ├── seckill.go           # 秒杀数据访问层
+│   │   └── order.go             # 订单数据访问层
+│   └── service/
+│       ├── user.go              # 用户业务逻辑（注册 / 登录 / 改密）
+│       ├── product.go           # 商品业务逻辑
+│       ├── seckill.go          # 秒杀业务逻辑
+│       └── order.go            # 订单业务逻辑
+├── pkg/
+│   ├── jwtx/
+│   │   └── jwt.go               # JWT 生成与解析（含 Role）
+│   ├── response/
+│   │   └── response.go          # 统一 API 响应格式
+│   └── snowflake/
+│       └── snowflake.go        # 雪花算法 ID 生成器
+├── docs/
+│   └── api-test.md              # 接口测试指南
 ├── go.mod
-└── README.md
+├── go.sum
+├── README.md
+└── Secgo-Mall.md                # 项目设计文档（本文件）
 ```
-
-- cmd/：项目的启动入口。主程序 main.go 会放在 cmd/secgo-mall/ 下。
-- internal/：私有业务逻辑代码（Go 编译器会限制外部项目导入此目录下的包，保证业务代码的封装性）。
-    - model/：数据模型（如数据库表的结构体定义）。
-    - repository/：数据访问层（封装所有与 MySQL、Redis 等数据库交互的逻辑）。
-    - service/：核心业务逻辑层（如处理订单生成、库存扣减等逻辑）。
-    - api/handlers/：HTTP 路由控制器（接收前端请求、参数校验并调用 Service 层处理）。
-- pkg/：可被外部项目安全复用的公共组件包（如加密解密算法、分布式锁工具等）。
-- configs/：存放项目的配置文件及读取配置的代码。
-
-
-## 🚀 6. 快速启动
-
-1. 待补充

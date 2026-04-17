@@ -6,6 +6,7 @@ import (
 	"log"
 
 	"github.com/Chuan81/secgo-mall/internal/model"
+	"github.com/Chuan81/secgo-mall/pkg/snowflake"
 	"gorm.io/gorm"
 )
 
@@ -50,13 +51,13 @@ func StartConsumer() {
 				log.Printf("Failed to create order: %v", err)
 
 				// 超过最大重试次数，丢弃消息并告警
-				if orderMsg.RetryConut >= MaxRetryCount {
+				if orderMsg.RetryCount >= MaxRetryCount {
 					log.Printf("FATAL: order message exceeded max retry, discarding: %+v", orderMsg)
 					msg.Nack(false, false) // 丢弃这条消息，不重试
 					continue
 				}
 
-				orderMsg.RetryConut++ // 重试次数加1
+				orderMsg.RetryCount++ // 重试次数加1
 				msg.Nack(false, true) // 重新入队
 				continue
 			}
@@ -86,6 +87,7 @@ func CreateOrder(msg *OrderMessage) error {
 
 		// 创建订单
 		order := &model.Order{
+			OrderId:   uint(snowflake.Generate()),
 			UserId:    msg.UserId,
 			ProductId: msg.ProductId,
 			SeckillId: msg.SeckillId,

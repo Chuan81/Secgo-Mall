@@ -56,3 +56,27 @@ func UpdateProductStock(id uint, stock int) error {
 	// 这里我们使用Model方法来更新商品的库存，如果更新失败会返回错误
 	return DB.Model(&model.Product{}).Where("id = ?", id).Update("stock", stock).Error
 }
+
+// UpdateProduct 管理员修改商品信息
+func UpdateProduct(id uint, name string, desc string, price float64, stock int) error {
+	updates := map[string]interface{}{}
+	if name != "" {
+		updates["name"] = name
+	}
+	if desc != "" {
+		updates["description"] = desc
+	}
+	if price > 0 {
+		updates["price"] = price
+	}
+	if stock >= 0 {
+		updates["stock"] = stock
+	}
+
+	return DB.Model(&model.Product{}).Where("id = ?", id).Updates(updates).Error
+}
+
+// DeleteProduct 软删除商品
+func DeleteProduct(id uint) error {
+	return DB.Delete(&model.Product{}, "product_id = ?", id).Error
+}
