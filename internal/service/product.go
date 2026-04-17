@@ -22,3 +22,8 @@ func CreateProduct(req *dto.CreateProductRequest) (*model.Product, error) {
 func GetProductList() ([]*model.Product, error) {
 	return repository.GetProductList()
 }
+
+// GetProductListPaginated 分页获取商品列表
+func GetProductListPaginated(page, size int) ([]*model.Product, int64, error) {
+	return repository.GetProductListPaginated(page, size)
+}

@@ -133,3 +133,11 @@ func SeckillPurchase(seckillId, userId uint) (int, error) {
 	// // 不发 MQ，直接返回
 	// return 1, nil
 }
+
+func GetActiveSeckillListPaginated(page, size int) ([]*model.Seckill, int64, error) {
+	return repository.GetActiveSeckillListPaginated(page, size)
+}
+
+func GetAllSeckillListPaginated(page, size int) ([]*model.Seckill, int64, error) {
+	return repository.GetAllSeckillListPaginated(page, size)
+}

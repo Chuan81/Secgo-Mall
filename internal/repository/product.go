@@ -37,6 +37,20 @@ func GetProductList() ([]*model.Product, error) {
 	return products, err
 }
 
+// GetProductListPaginated 分页获取商品列表
+func GetProductListPaginated(page, size int) ([]*model.Product, int64, error) {
+	var products []*model.Product
+	var total int64
+
+	// 查询总数
+	DB.Model(&model.Product{}).Count(&total)
+
+	// 查询当前页数据
+	offset := (page - 1) * size
+	err := DB.Offset(offset).Limit(size).Find(&products).Error
+	return products, total, err
+}
+
 // UpdateProductStock 更新商品库存
 func UpdateProductStock(id uint, stock int) error {
 	// 这里我们使用Model方法来更新商品的库存，如果更新失败会返回错误

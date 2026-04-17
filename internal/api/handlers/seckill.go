@@ -30,28 +30,32 @@ func CreateSeckill(c *gin.Context) {
 
 // GetActiveSeckillList 获取活跃的秒杀活动列表
 func GetActiveSeckillList(c *gin.Context) {
-	// 调用服务层的获取活跃秒杀活动列表逻辑
-	activeSeckillList, err := service.GetActiveSeckillList()
+	var req dto.PageQuery
+	if err := c.ShouldBindQuery(&req); err != nil {
+		req.Page, req.Size = 1, 10 // 默认值
+	}
+
+	list, total, err := service.GetActiveSeckillListPaginated(req.Page, req.Size)
 	if err != nil {
 		response.Fail(c, 500, "failed to get active seckill list")
 		return
 	}
-
-	// 获取成功，返回秒杀活动列表
-	response.Sucess(c, activeSeckillList)
+	response.Sucess(c, gin.H{"data": list, "total": total, "page": req.Page, "size": req.Size})
 }
 
 // GetAllSeckillList 获取所有的秒杀活动列表
 func GetAllSeckillList(c *gin.Context) {
-	// 调用服务层的获取所有秒杀活动列表逻辑
-	allSeckillList, err := service.GetAllSeckillList()
+	var req dto.PageQuery
+	if err := c.ShouldBindQuery(&req); err != nil {
+		req.Page, req.Size = 1, 10
+	}
+
+	list, total, err := service.GetAllSeckillListPaginated(req.Page, req.Size)
 	if err != nil {
 		response.Fail(c, 500, "failed to get all seckill list")
 		return
 	}
-
-	// 获取成功，返回秒杀活动列表
-	response.Sucess(c, allSeckillList)
+	response.Sucess(c, gin.H{"data": list, "total": total, "page": req.Page, "size": req.Size})
 }
 
 // SeckillPurchase 秒杀活动下单

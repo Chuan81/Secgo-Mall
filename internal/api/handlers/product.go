@@ -28,15 +28,37 @@ func CreateProduct(c *gin.Context) {
 	response.Sucess(c, product)
 }
 
-// GetProductList 获取商品列表
+// // GetProductList 获取商品列表
+// func GetProductList(c *gin.Context) {
+// 	// 调用服务层的获取商品列表逻辑
+// 	productList, err := service.GetProductList()
+// 	if err != nil {
+// 		response.Fail(c, 500, "failed to get product list")
+// 		return
+// 	}
+
+// 	// 获取成功，返回商品列表
+// 	response.Sucess(c, productList)
+// }
+
+// GetProductList 获取商品列表（支持分页）
 func GetProductList(c *gin.Context) {
-	// 调用服务层的获取商品列表逻辑
-	productList, err := service.GetProductList()
+	var req dto.PageQuery
+	if err := c.ShouldBindQuery(&req); err != nil {
+		response.Fail(c, 400, "invalid page or size params")
+		return
+	}
+
+	products, total, err := service.GetProductListPaginated(req.Page, req.Size)
 	if err != nil {
 		response.Fail(c, 500, "failed to get product list")
 		return
 	}
 
-	// 获取成功，返回商品列表
-	response.Sucess(c, productList)
+	response.Sucess(c, gin.H{
+		"data":  products,
+		"total": total,
+		"page":  req.Page,
+		"size":  req.Size,
+	})
 }

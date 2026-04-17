@@ -82,3 +82,12 @@ func TimeoutCancelJob() {
 		}
 	}
 }
+
+// GetOrderListPaginated 分页获取用户订单列表
+func GetOrderListPaginated(userId uint, page, size int) ([]*model.Order, int64, error) {
+	return repository.GetOrderListPaginated(userId, page, size)
+}
+
+func GetOrderListByUserIDPaginated(userId uint, page, size int) ([]*model.Order, int64, error) {
+	return repository.GetOrderListByUserIDPaginated(userId, page, size)
+}

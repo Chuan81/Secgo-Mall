@@ -9,36 +9,69 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// GetOrderList 获取当前登录用户的订单列表
-func GetOrderList(c *gin.Context) {
-	uid, _ := c.Get("uid")
+// // GetOrderList 获取当前登录用户的订单列表
+// func GetOrderList(c *gin.Context) {
+// 	uid, _ := c.Get("uid")
 
-	orderList, err := service.GetOrderList(uid.(uint))
+// 	orderList, err := service.GetOrderList(uid.(uint))
+// 	if err != nil {
+// 		response.Fail(c, 500, "failed to get order list")
+// 		return
+// 	}
+
+// 	response.Sucess(c, orderList)
+// }
+
+// GetOrderList 获取当前用户订单列表（支持分页）
+func GetOrderList(c *gin.Context) {
+	var req dto.PageQuery
+	if err := c.ShouldBindQuery(&req); err != nil {
+		response.Fail(c, 400, "invalid page or size params")
+		return
+	}
+
+	uid, _ := c.Get("uid")
+	orders, total, err := service.GetOrderListPaginated(uid.(uint), req.Page, req.Size)
 	if err != nil {
 		response.Fail(c, 500, "failed to get order list")
 		return
 	}
 
-	response.Sucess(c, orderList)
+	response.Sucess(c, gin.H{
+		"data":  orders,
+		"total": total,
+		"page":  req.Page,
+		"size":  req.Size,
+	})
 }
 
 // GetOrderByUserID 根据用户ID查询订单列表(管理员用)
 func GetOrderByUserID(c *gin.Context) {
-	var req dto.GetOrderByUserIDRequest
-	if uid, err := strconv.Atoi(c.Param("user_id")); err == nil {
-		req.UserID = uint(uid)
-	} else {
-		response.Fail(c, 400, "invalid parameters")
+	var req dto.PageQuery
+	if err := c.ShouldBindQuery(&req); err != nil {
+		response.Fail(c, 400, "invalid params")
 		return
 	}
 
-	orderList, err := service.GetOrderList(req.UserID)
+	userIdStr := c.Param("user_id")
+	userId, err := strconv.ParseUint(userIdStr, 10, 64)
+	if err != nil {
+		response.Fail(c, 400, "invalid user_id")
+		return
+	}
+
+	orders, total, err := service.GetOrderListByUserIDPaginated(uint(userId), req.Page, req.Size)
 	if err != nil {
 		response.Fail(c, 500, "failed to get order list")
 		return
 	}
 
-	response.Sucess(c, orderList)
+	response.Sucess(c, gin.H{
+		"data":  orders,
+		"total": total,
+		"page":  req.Page,
+		"size":  req.Size,
+	})
 }
 
 // MockPayCallBack 模拟支付回调接口

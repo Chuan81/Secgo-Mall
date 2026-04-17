@@ -31,6 +31,8 @@ func StartConsumer() {
 		log.Fatalf("Failed to register a consumer: %v", err)
 	}
 
+	const MaxRetryCount = 3 // 最大重试次数
+
 	// 启动协程处理消息
 	go func() {
 		for msg := range msgs { // 处理消息
@@ -43,10 +45,19 @@ func StartConsumer() {
 				continue
 			}
 
-			//
+			// 调用服务层创建订单
 			if err := CreateOrder(&orderMsg); err != nil {
 				log.Printf("Failed to create order: %v", err)
-				msg.Nack(false, true) // 重新入队，稍后重试
+
+				// 超过最大重试次数，丢弃消息并告警
+				if orderMsg.RetryConut >= MaxRetryCount {
+					log.Printf("FATAL: order message exceeded max retry, discarding: %+v", orderMsg)
+					msg.Nack(false, false) // 丢弃这条消息，不重试
+					continue
+				}
+
+				orderMsg.RetryConut++ // 重试次数加1
+				msg.Nack(false, true) // 重新入队
 				continue
 			}
 
@@ -56,38 +67,34 @@ func StartConsumer() {
 	}()
 }
 
-// CreateOrder 消费者调用，创建订单(带事务)
+// CreateOrder 消费者调用，创建订单(GORM闭包事务，自动处理 panic recover)
 func CreateOrder(msg *OrderMessage) error {
 	// 开启事务，保证库存扣减和订单创建原子性
-	tx := DB.Begin()
+	err := DB.Transaction(func(tx *gorm.DB) error {
 
-	// 扣减商品真实库存(乐观锁，防止超卖)
-	// 条件: product_id匹配 且 stock > 0
-	result := tx.Model(&model.Product{}).
-		Where("product_id = ? AND stock > 0", msg.ProductId).
-		Update("stock", gorm.Expr("stock - 1"))
-	if result.Error != nil {
-		tx.Rollback()
-		return result.Error
-	}
-	if result.RowsAffected == 0 {
-		tx.Rollback()
-		return errors.New("stock not enough")
-	}
+		// 扣减商品真实库存(乐观锁，防止超卖)
+		// 条件: product_id匹配 且 stock > 0
+		result := tx.Model(&model.Product{}).
+			Where("product_id = ? AND stock > 0", msg.ProductId).
+			Update("stock", gorm.Expr("stock - 1"))
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return errors.New("stock not enough")
+		}
 
-	// 创建订单
-	order := &model.Order{
-		UserId:    msg.UserId,
-		ProductId: msg.ProductId,
-		SeckillId: msg.SeckillId,
-		Amount:    msg.Amount,
-		Status:    0, // 待支付
-	}
-	if err := tx.Create(order).Error; err != nil {
-		tx.Rollback()
-		return err
-	}
+		// 创建订单
+		order := &model.Order{
+			UserId:    msg.UserId,
+			ProductId: msg.ProductId,
+			SeckillId: msg.SeckillId,
+			Amount:    msg.Amount,
+			Status:    0, // 待支付
+		}
 
-	// 提交事务
-	return tx.Commit().Error
+		return tx.Create(order).Error
+	})
+
+	return err
 }

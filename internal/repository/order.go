@@ -25,6 +25,32 @@ func GetOrderByUserID(userId uint) ([]*model.Order, error) {
 	return orders, err
 }
 
+// GetOrderListPaginated 分页获取用户订单列表
+func GetOrderListPaginated(userId uint, page, size int) ([]*model.Order, int64, error) {
+	var orders []*model.Order
+	var total int64
+
+	query := DB.Model(&model.Order{}).Where("user_id = ?", userId)
+	query.Count(&total)
+
+	offset := (page - 1) * size
+	err := query.Offset(offset).Limit(size).Order("created_at DESC").Find(&orders).Error
+	return orders, total, err
+}
+
+// GetOrderListPaginated 根据用户ID分页获取用户订单列表
+func GetOrderListByUserIDPaginated(userId uint, page, size int) ([]*model.Order, int64, error) {
+	var orders []*model.Order
+	var total int64
+
+	query := DB.Model(&model.Order{}).Where("user_id = ?", userId)
+	query.Count(&total)
+
+	offset := (page - 1) * size
+	err := query.Offset(offset).Limit(size).Order("created_at DESC").Find(&orders).Error
+	return orders, total, err
+}
+
 // UpdateOrderStatus 更新订单状态
 func UpdateOrderStatus(orderId uint, status int) error {
 	return DB.Model(&model.Order{}).Where("order_id = ?", orderId).Update("status", status).Error

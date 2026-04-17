@@ -41,3 +41,27 @@ func GetAllSeckillList() ([]*model.Seckill, error) {
 func UpdateSeckillStatus(id uint, status int) error {
 	return DB.Model(&model.Seckill{}).Where("id = ?", id).Update("status", status).Error
 }
+
+func GetActiveSeckillListPaginated(page, size int) ([]*model.Seckill, int64, error) {
+	var list []*model.Seckill
+	var total int64
+
+	query := DB.Where("status = ?", 1)
+	query.Model(&model.Seckill{}).Count(&total)
+
+	offset := (page - 1) * size
+	err := query.Offset(offset).Limit(size).Find(&list).Error
+	return list, total, err
+}
+
+func GetAllSeckillListPaginated(page, size int) ([]*model.Seckill, int64, error) {
+	var list []*model.Seckill
+	var total int64
+
+	query := DB.Model(&model.Seckill{})
+	query.Count(&total)
+
+	offset := (page - 1) * size
+	err := query.Offset(offset).Limit(size).Order("created_at DESC").Find(&list).Error
+	return list, total, err
+}
